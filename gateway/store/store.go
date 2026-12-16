@@ -8,6 +8,8 @@ import (
 	"errors"
 	"io/fs"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -57,3 +59,12 @@ func migrate(ctx context.Context, db *sql.DB) error {
 }
 
 func (s *Store) Close() { s.pool.Close() }
+
+// mapErr is the shared error path: no rows and malformed UUIDs (22P02) both mean "not found".
+func mapErr(err error) error {
+	var pe *pgconn.PgError
+	if errors.Is(err, pgx.ErrNoRows) || (errors.As(err, &pe) && pe.Code == "22P02") {
+		return ErrNotFound
+	}
+	return err
+}

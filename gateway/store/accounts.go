@@ -27,10 +27,7 @@ const accountCols = `id::text, name, webhook_url, webhook_secret, created_at`
 func scanAccount(r pgx.Row) (Account, error) {
 	var a Account
 	err := r.Scan(&a.ID, &a.Name, &a.WebhookURL, &a.WebhookSecret, &a.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = ErrNotFound
-	}
-	return a, err
+	return a, mapErr(err)
 }
 
 func newAPIKey() string { return "fw_" + secret.NewCredential() }
@@ -73,7 +70,7 @@ func (s *Store) exec(ctx context.Context, sql string, args ...any) error {
 	if err == nil && tag.RowsAffected() == 0 {
 		err = ErrNotFound
 	}
-	return err
+	return mapErr(err)
 }
 
 func (s *Store) UpdateWebhookURL(ctx context.Context, accountID, url string) error {
@@ -127,8 +124,5 @@ func (s *Store) GetUser(ctx context.Context, id string) (User, error) {
 	var u User
 	err := s.pool.QueryRow(ctx, `SELECT id::text, account_id::text, email, superadmin FROM users WHERE id=$1`, id).
 		Scan(&u.ID, &u.AccountID, &u.Email, &u.Superadmin)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = ErrNotFound
-	}
-	return u, err
+	return u, mapErr(err)
 }
