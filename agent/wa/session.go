@@ -98,6 +98,7 @@ func Open(ctx context.Context, dir, connectionID string, em Emitter, gw Gateway,
 
 func (s *Session) newClient(dev *store.Device) *whatsmeow.Client {
 	cli := whatsmeow.NewClient(dev, waLogger(s.id))
+	cli.PrePairCallback = s.prePair(cli)
 	cli.AddEventHandler(func(evt any) { s.handle(cli, evt) })
 	s.mu.Lock()
 	s.cli = cli
@@ -183,8 +184,6 @@ func (s *Session) Status() string {
 
 func (s *Session) handle(cli *whatsmeow.Client, evt any) {
 	switch v := evt.(type) {
-	case *events.PairSuccess:
-		go s.pairCheck(cli, v.ID.ToNonAD())
 	case *events.Connected:
 		if cli.Store.ID != nil {
 			s.setStatus(protocol.StatusConnected, cli.Store.ID.ToNonAD().String(), "")
@@ -227,27 +226,39 @@ func (s *Session) handle(cli *whatsmeow.Client, evt any) {
 	}
 }
 
-func (s *Session) pairCheck(cli *whatsmeow.Client, jid types.JID) {
-	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
-	defer cancel()
-	var res protocol.PairCheckResult
-	err := s.call(ctx, protocol.TypePairCheck, protocol.PairCheck{JID: jid.String()}, &res)
-	if err == nil && res.OK {
-		return
+// prePair runs inside whatsmeow's pairing, before the device is stored: a pairing the gateway
+// does not lock to this connection is never completed, so nothing is saved or emitted for it.
+func (s *Session) prePair(cli *whatsmeow.Client) func(types.JID, string, string) bool {
+	return func(jid types.JID, _, _ string) bool {
+		jid = jid.ToNonAD()
+		ctx, cancel := context.WithTimeout(s.ctx, 20*time.Second)
+		defer cancel()
+		var res protocol.PairCheckResult
+		err := s.call(ctx, protocol.TypePairCheck, protocol.PairCheck{JID: jid.String()}, &res)
+		accept, status, reason := decidePair(res, err)
+		if accept {
+			return true
+		}
+		if err != nil {
+			log.Printf("wa %s: pair_check: %v", s.id, err)
+			s.setStatus(status, "", reason)
+			go s.reopen(cli)
+			return false
+		}
+		s.setStatus(status, jid.String(), reason) // number_mismatch: no new QR
+		return false
 	}
-	// Fail closed: a pairing the gateway did not lock to this connection is undone. Handlers go
-	// first so the server's device_removed (LoggedOut) cannot overwrite the status set here.
-	cli.RemoveEventHandlers()
-	if lerr := cli.Logout(ctx); lerr != nil {
-		log.Printf("wa %s: logout after pair_check: %v", s.id, lerr)
+}
+
+// decidePair fails closed: only an explicit OK from the gateway accepts the pairing.
+func decidePair(res protocol.PairCheckResult, err error) (accept bool, status, reason string) {
+	switch {
+	case err != nil:
+		return false, protocol.StatusLoggedOut, "pair_check_unavailable"
+	case !res.OK:
+		return false, protocol.StatusNumberMismatch, ""
 	}
-	if err != nil {
-		log.Printf("wa %s: pair_check: %v", s.id, err)
-		s.setStatus(protocol.StatusLoggedOut, "", "pair_check failed")
-		s.reopen(cli)
-		return
-	}
-	s.setStatus(protocol.StatusNumberMismatch, jid.String(), "")
+	return true, "", ""
 }
 
 // call sends a request to the gateway and decodes its response into out.
