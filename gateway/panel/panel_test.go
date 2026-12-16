@@ -171,3 +171,19 @@ func TestCrossAccountIsolation(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+
+func TestReissueRevokedIs404(t *testing.T) {
+	h, st, acc := setup(t)
+	st.CreateUser(ctx, acc.ID, "a@x.com", "pw12345", false)
+	conn, _, err := st.CreateConnection(ctx, acc.ID, "Loja")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.RevokeConnection(ctx, acc.ID, conn.ID); err != nil {
+		t.Fatal(err)
+	}
+	c := login(t, h, "a@x.com", "pw12345")
+	if w := do(h, "POST", "/connections/"+conn.ID+"/installer", nil, c, true); w.Code != 404 {
+		t.Fatal(w.Code, w.Body)
+	}
+}

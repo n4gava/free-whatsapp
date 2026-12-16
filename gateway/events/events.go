@@ -63,8 +63,11 @@ func (p *Processor) HandleEvent(ctx context.Context, deviceID string, env protoc
 		log.Printf("events: dropping malformed event %q from %s: %v", env.ID, deviceID, err)
 		return nil
 	}
-	// shortcut: a foreign/revoked connection's event is never acked, so the agent keeps resending it; drop with ack once agents purge revoked outboxes reliably.
 	conn, err := p.owned(ctx, deviceID, env.ConnectionID)
+	if errors.Is(err, errUnknownConnection) {
+		log.Printf("events: dropping event %s from %s for connection %q not attached to it", env.ID, deviceID, env.ConnectionID)
+		return nil // acked: a resend would be dropped again
+	}
 	if err != nil {
 		return err
 	}
@@ -75,17 +78,16 @@ func (p *Processor) HandleEvent(ctx context.Context, deviceID string, env protoc
 			return nil
 		}
 	}
-	fresh, err := p.st.MarkEventProcessed(ctx, env.ID)
-	if err != nil || !fresh {
+	// Marked only after the enqueue: a crash in between means a resend, deduped by the task ID.
+	done, err := p.st.EventProcessed(ctx, env.ID)
+	if err != nil || done {
 		return err
 	}
 	if err := p.process(ctx, conn, env.ID, ev, status.Status); err != nil {
-		if uerr := p.st.UnmarkEventProcessed(ctx, env.ID); uerr != nil {
-			log.Printf("events: unmark %s: %v (event lost)", env.ID, uerr)
-		}
 		return err
 	}
-	return nil
+	_, err = p.st.MarkEventProcessed(ctx, env.ID)
+	return err
 }
 
 func (p *Processor) process(ctx context.Context, conn store.Connection, id string, ev protocol.Event, status string) error {
@@ -150,7 +152,9 @@ func (p *Processor) HandleAgentRequest(ctx context.Context, deviceID string, env
 	return protocol.NewResponse(env, nil, pe)
 }
 
-func badRequest(msg string) error { return &protocol.Error{Code: protocol.ErrCodeBadRequest, Message: msg} }
+func badRequest(msg string) error {
+	return &protocol.Error{Code: protocol.ErrCodeBadRequest, Message: msg}
+}
 
 func (p *Processor) agentRequest(ctx context.Context, deviceID string, env protocol.Envelope) (any, error) {
 	switch env.Type {

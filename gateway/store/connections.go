@@ -181,7 +181,7 @@ func (s *Store) DeviceConnections(ctx context.Context, deviceID string) ([]Conne
 }
 
 func (s *Store) SetConnectionStatus(ctx context.Context, connID, status string) error {
-	return s.exec(ctx, `UPDATE connections SET status=$2 WHERE id=$1`, connID, status)
+	return s.exec(ctx, `UPDATE connections SET status=$2 WHERE id=$1 AND status <> 'revoked'`, connID, status)
 }
 
 // jidUser strips the ":device" and "@server" parts.
@@ -216,10 +216,10 @@ func (s *Store) MarkEventProcessed(ctx context.Context, eventID string) (bool, e
 	return tag.RowsAffected() == 1, err
 }
 
-// UnmarkEventProcessed undoes MarkEventProcessed when processing failed, so the agent's resend is handled.
-func (s *Store) UnmarkEventProcessed(ctx context.Context, eventID string) error {
-	_, err := s.pool.Exec(ctx, `DELETE FROM processed_events WHERE event_id=$1`, eventID)
-	return err
+func (s *Store) EventProcessed(ctx context.Context, eventID string) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM processed_events WHERE event_id=$1)`, eventID).Scan(&ok)
+	return ok, err
 }
 
 func (s *Store) PruneProcessedEvents(ctx context.Context, olderThan time.Duration) error {

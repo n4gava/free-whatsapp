@@ -177,8 +177,9 @@ func TestEventFromForeignConnectionRejected(t *testing.T) {
 	devX, _ := e.device(t)
 	_, cy := e.device(t)
 	ev := event(t, "e1", cy.ID, protocol.KindMessageReceived, protocol.MessageData{MessageID: "m1"})
-	if err := e.p.HandleEvent(ctx, devX, ev); err == nil {
-		t.Fatal("foreign event accepted")
+	// acked and dropped: an error would make the agent resend it forever
+	if err := e.p.HandleEvent(ctx, devX, ev); err != nil {
+		t.Fatalf("foreign event not acked: %v", err)
 	}
 	if got := e.tasks(t); len(got) != 0 {
 		t.Fatal(got)

@@ -62,6 +62,11 @@ func TestEnrollLifecycle(t *testing.T) {
 	if got, _ := s.ConnectionByID(ctx, c2.ID); got.Status != "revoked" || got.DeviceID != "" {
 		t.Fatal(got)
 	}
+	// revoked is terminal: a late status report must not resurrect it
+	_ = s.SetConnectionStatus(ctx, c2.ID, "connected")
+	if got, _ := s.ConnectionByID(ctx, c2.ID); got.Status != "revoked" {
+		t.Fatal("revoked overwritten:", got.Status)
+	}
 	// account scoping
 	other, _, _ := s.CreateAccount(ctx, "B", "")
 	if _, err := s.GetConnection(ctx, other.ID, c.ID); !errors.Is(err, ErrNotFound) {
@@ -94,8 +99,14 @@ func TestTokenExpiryAndDedupe(t *testing.T) {
 	if _, err := s.ConnectionByToken(ctx, tok); !errors.Is(err, ErrTokenInvalid) {
 		t.Fatal(err)
 	}
+	if p, err := s.EventProcessed(ctx, "e1"); err != nil || p {
+		t.Fatal("processed before mark", p, err)
+	}
 	if f, _ := s.MarkEventProcessed(ctx, "e1"); !f {
 		t.Fatal("first")
+	}
+	if p, err := s.EventProcessed(ctx, "e1"); err != nil || !p {
+		t.Fatal("not processed after mark", p, err)
 	}
 	if f, _ := s.MarkEventProcessed(ctx, "e1"); f {
 		t.Fatal("dup")

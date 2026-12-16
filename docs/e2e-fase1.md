@@ -32,8 +32,8 @@ FW_DATABASE_URL='postgres://postgres:fw@localhost:55432/postgres?sslmode=disable
   --webhook http://127.0.0.1:9999/hook --superadmin
 ```
 
-Guarde o `api_key` impresso. O segredo do webhook (para conferir `X-FreeWhatsapp-Signature`, que é
-`sha256=` + HMAC-SHA256 hex do corpo) fica em Painel → Conta.
+Guarde o `api_key` e o `webhook_secret` impressos. O `webhook_secret` confere `X-FreeWhatsapp-Signature`, que é
+`sha256=` + HMAC-SHA256 hex do corpo (também dá para gerar um novo em Painel → Conta).
 
 ### Overrides de desenvolvimento do agente
 

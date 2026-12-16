@@ -109,13 +109,20 @@ func (h *Hub) Call(ctx context.Context, deviceID string, req protocol.Envelope) 
 		}
 		return protocol.Envelope{}, ErrNotConnected
 	}
+	err := ErrNotConnected
 	select {
 	case resp := <-ch:
 		return resp, nil
 	case <-s.done:
-		return protocol.Envelope{}, ErrNotConnected
 	case <-ctx.Done():
-		return protocol.Envelope{}, ctx.Err()
+		err = ctx.Err()
+	}
+	// select picks randomly among ready cases: a response that arrived together with done/ctx still wins.
+	select {
+	case resp := <-ch:
+		return resp, nil
+	default:
+		return protocol.Envelope{}, err
 	}
 }
 
@@ -241,7 +248,7 @@ func (h *Hub) readLoop(ctx context.Context, deviceID string, s *session) {
 			}
 			go h.write(ctx, s, protocol.Envelope{ID: env.ID, Type: protocol.TypeAck})
 		case protocol.TypeEnroll, protocol.TypeUploadURL, protocol.TypePairCheck:
-			go h.write(ctx, s, h.be.HandleAgentRequest(ctx, deviceID, env))
+			go func() { h.write(ctx, s, h.be.HandleAgentRequest(ctx, deviceID, env)) }()
 		default:
 			if env.ID != "" {
 				go h.write(ctx, s, protocol.NewResponse(env, nil, &protocol.Error{Code: protocol.ErrCodeBadRequest, Message: "unknown type " + env.Type}))

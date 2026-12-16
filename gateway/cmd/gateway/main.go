@@ -74,7 +74,7 @@ func createAccount(args []string) error {
 	if _, err := st.CreateUser(ctx, acc.ID, *email, *password, *super); err != nil {
 		return err
 	}
-	fmt.Printf("account_id: %s\napi_key: %s\n", acc.ID, key)
+	fmt.Printf("account_id: %s\napi_key: %s\nwebhook_secret: %s\n", acc.ID, key, acc.WebhookSecret)
 	return nil
 }
 

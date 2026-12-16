@@ -211,6 +211,10 @@ func (p *panel) installer(w http.ResponseWriter, r *http.Request, u store.User) 
 		return
 	}
 	link, err := p.svc.Reissue(r.Context(), u.AccountID, c.ID)
+	if errors.Is(err, store.ErrNotFound) { // revoked
+		http.NotFound(w, r)
+		return
+	}
 	if err != nil {
 		http.Error(w, "internal error", 500)
 		return
