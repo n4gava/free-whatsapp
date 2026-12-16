@@ -269,3 +269,16 @@ func TestEnrollHandler(t *testing.T) {
 		t.Fatal(w.Code, w.Body.String())
 	}
 }
+
+func TestLargeEventAcked(t *testing.T) {
+	h, url := newServer(t, &fakeAuth{})
+	c, _ := connect(t, h, url)
+	data, _ := json.Marshal(map[string]string{"text": strings.Repeat("a", 64<<10)})
+	ev, _ := protocol.NewRequest(protocol.TypeEvent, "c1", protocol.Event{Seq: 1, Kind: protocol.KindMessageReceived, Data: data})
+	// fakeBackend rejects the first event, so the second send is the one acked.
+	_ = wsjson.Write(t.Context(), c, ev)
+	_ = wsjson.Write(t.Context(), c, ev)
+	if got, err := read(t, c); err != nil || got.Type != protocol.TypeAck || got.ID != ev.ID {
+		t.Fatal(got, err)
+	}
+}

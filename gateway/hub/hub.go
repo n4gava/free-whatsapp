@@ -28,6 +28,7 @@ const (
 	pingInterval = 25 * time.Second
 	callCeiling  = 30 * time.Second
 	writeTimeout = 10 * time.Second
+	readLimit    = 1 << 20 // events carry full message protojson (long texts, quotes, history)
 
 	statusReplaced     websocket.StatusCode = 4000
 	statusUnauthorized websocket.StatusCode = 4001
@@ -145,6 +146,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer c.CloseNow()
+	c.SetReadLimit(readLimit)
 	ctx := r.Context()
 
 	deviceID, ok := h.hello(ctx, c)
