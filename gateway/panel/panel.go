@@ -35,6 +35,9 @@ type connRow struct {
 }
 
 func New(st *store.Store, svc *conns.Service, sessionSecret []byte, publicURL string) http.Handler {
+	if len(sessionSecret) < 32 {
+		panic("panel: session secret must be at least 32 bytes")
+	}
 	sessionKey = sessionSecret
 	u, _ := url.Parse(publicURL)
 	p := &panel{st: st, svc: svc, host: u.Host, secure: u.Scheme == "https", tpl: map[string]*template.Template{}}

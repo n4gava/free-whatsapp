@@ -32,7 +32,7 @@ func setup(t *testing.T) (http.Handler, *store.Store, store.Account) {
 	t.Cleanup(st.Close)
 	svc := &conns.Service{Store: st, Router: nop{}, Notify: nop{}, PublicURL: pub}
 	acc, _, _ := st.CreateAccount(ctx, "A", "")
-	return New(st, svc, []byte("secret"), pub), st, acc
+	return New(st, svc, []byte("0123456789abcdef0123456789abcdef"), pub), st, acc
 }
 
 func do(h http.Handler, method, path string, form url.Values, cookie *http.Cookie, origin bool) *httptest.ResponseRecorder {
@@ -140,5 +140,34 @@ func TestRotateShownOnce(t *testing.T) {
 	}
 	if strings.Contains(do(h, "GET", "/account", nil, c, false).Body.String(), "fw_") {
 		t.Fatal("key shown again")
+	}
+}
+
+func TestShortSecretPanics(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected panic")
+		}
+	}()
+	New(nil, nil, []byte("short"), pub)
+}
+
+func TestCrossAccountIsolation(t *testing.T) {
+	h, st, acc := setup(t)
+	st.CreateUser(ctx, acc.ID, "a@x.com", "pw12345", false)
+	b, _, _ := st.CreateAccount(ctx, "B", "")
+	bc, tok, err := st.CreateConnection(ctx, b.ID, "Segredo B")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := login(t, h, "a@x.com", "pw12345")
+	for _, r := range [][2]string{{"GET", "/connections/" + bc.ID}, {"POST", "/connections/" + bc.ID + "/installer"}, {"POST", "/connections/" + bc.ID + "/revoke"}} {
+		if w := do(h, r[0], r[1], nil, c, true); w.Code != 404 {
+			t.Fatal(r, w.Code)
+		}
+	}
+	got, err := st.ConnectionByToken(ctx, tok)
+	if err != nil || got.ID != bc.ID || got.Status != protocol.StatusPendingInstall {
+		t.Fatal(got, err)
 	}
 }
