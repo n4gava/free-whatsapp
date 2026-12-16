@@ -216,6 +216,12 @@ func (s *Store) MarkEventProcessed(ctx context.Context, eventID string) (bool, e
 	return tag.RowsAffected() == 1, err
 }
 
+// UnmarkEventProcessed undoes MarkEventProcessed when processing failed, so the agent's resend is handled.
+func (s *Store) UnmarkEventProcessed(ctx context.Context, eventID string) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM processed_events WHERE event_id=$1`, eventID)
+	return err
+}
+
 func (s *Store) PruneProcessedEvents(ctx context.Context, olderThan time.Duration) error {
 	_, err := s.pool.Exec(ctx, `DELETE FROM processed_events WHERE created_at < now() - $1::float8 * interval '1 second'`, olderThan.Seconds())
 	return err
