@@ -1,0 +1,15 @@
+{{define "content"}}
+<h1>{{.C.Name}}</h1>
+<dl>
+<dt>Status</dt><dd>{{.C.Status}}</dd>
+<dt>Número</dt><dd>{{.C.JID}}</dd>
+<dt>SO</dt><dd>{{.C.OS}}</dd>
+<dt>Versão</dt><dd>{{.C.Version}}</dd>
+<dt>Último contato</dt><dd>{{.C.LastSeen}}</dd>
+</dl>
+{{if .Installer}}<p>Novo link do instalador (mostrado só agora):</p>
+<p><code>{{.Installer}}</code></p>{{end}}
+<form method="post" action="/connections/{{.C.ID}}/installer"><button type="submit">Gerar novo link do instalador</button></form>
+<form method="post" action="/connections/{{.C.ID}}/revoke"><button type="submit">Revogar conexão</button></form>
+<p><a href="/connections">Voltar</a></p>
+{{end}}

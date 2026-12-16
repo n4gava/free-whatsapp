@@ -1,0 +1,19 @@
+{{define "content"}}
+<h1>Conta: {{.Account.Name}}</h1>
+{{if .NewKey}}<p>Nova chave de API (mostrada só agora):</p><p><code>{{.NewKey}}</code></p>{{end}}
+{{if .NewSecret}}<p>Novo segredo do webhook (mostrado só agora):</p><p><code>{{.NewSecret}}</code></p>{{end}}
+<form method="post" action="/account">
+<input type="hidden" name="action" value="webhook">
+<label for="webhook_url">URL do webhook</label>
+<input id="webhook_url" name="webhook_url" type="url" value="{{.Account.WebhookURL}}">
+<button type="submit">Salvar</button>
+</form>
+<form method="post" action="/account">
+<input type="hidden" name="action" value="rotate_key">
+<button type="submit">Rotacionar chave de API</button>
+</form>
+<form method="post" action="/account">
+<input type="hidden" name="action" value="rotate_secret">
+<button type="submit">Rotacionar segredo do webhook</button>
+</form>
+{{end}}
