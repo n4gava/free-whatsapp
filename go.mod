@@ -3,6 +3,7 @@ module freewhatsapp
 go 1.26.0
 
 require (
+	github.com/coder/websocket v1.8.15
 	github.com/hibiken/asynq v0.26.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/minio/minio-go/v7 v7.4.1
