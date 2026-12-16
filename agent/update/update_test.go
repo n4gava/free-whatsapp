@@ -362,3 +362,49 @@ func TestLoopChecksAfterInitialDelay(t *testing.T) {
 	case <-time.After(200 * time.Millisecond):
 	}
 }
+
+func TestHealthExpiredWindowRollsBackImmediately(t *testing.T) {
+	p := testPaths(t)
+	newConnDB(t, p, "a")
+	if err := Prepare(p, "v1.0.0", "v1.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	// The update started 3 min ago and the new binary kept crashing since.
+	raw, _ := os.ReadFile(p.UpdateMarker)
+	var m Marker
+	json.Unmarshal(raw, &m)
+	m.Started = time.Now().Add(-3 * time.Minute)
+	raw, _ = json.Marshal(m)
+	os.WriteFile(p.UpdateMarker, raw, 0o600)
+	os.WriteFile(p.Bin, []byte("new"), 0o755)
+	os.WriteFile(p.Bin+".old", []byte("old"), 0o755)
+
+	if !Overdue(p, 2*time.Minute) {
+		t.Fatal("Overdue = false for an expired window")
+	}
+	start := time.Now()
+	rolledBack, err := HealthCheck(context.Background(), p, func() bool { return true }, 2*time.Minute, nil)
+	if err != nil || !rolledBack {
+		t.Fatalf("rolledBack=%v err=%v", rolledBack, err)
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("rollback took %s", d)
+	}
+	assertFile(t, p.Bin, "old")
+	if Overdue(p, 2*time.Minute) {
+		t.Fatal("Overdue = true after rollback removed the marker")
+	}
+}
+
+func TestOverdueFreshMarker(t *testing.T) {
+	p := testPaths(t)
+	if Overdue(p, time.Minute) {
+		t.Fatal("Overdue without marker")
+	}
+	if err := Prepare(p, "v1.0.0", "v1.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if Overdue(p, time.Minute) {
+		t.Fatal("Overdue for a marker inside its window")
+	}
+}

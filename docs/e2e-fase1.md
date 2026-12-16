@@ -79,8 +79,15 @@ O `run` sempre escreve a URL da página de QR no log (`qr_page=...`), para máqu
    - Resultado:
 8. **Update.** `go run ./tools/release build -version v0.1.1 ...` (mesmo `-out dist`) → reiniciar o agente (ou esperar
    ~1 min após o start; depois disso o loop checa a cada 6 h ou ao receber `update_check`) → ele troca de versão; o painel mostra `agent_version`
-   v0.1.1. Depois gerar uma v0.1.2 que sai na hora (por exemplo, um build com `os.Exit(1)` no início do `run`) →
-   em ~2 min o health check falha e o agente volta para v0.1.1.
+   v0.1.1. Depois gerar uma v0.1.2 quebrada: temporariamente, em `run` (`agent/cmd/agent/main.go`), logo depois do
+   bloco `update.Overdue`, colocar `go func() { time.Sleep(5 * time.Second); os.Exit(1) }()`, rodar o `build`
+   com `-version v0.1.2` e desfazer a alteração. O agente instala a v0.1.2 e entra em crash-loop (o serviço do SO
+   a reinicia a cada poucos segundos); assim que passam 2 min desde o início do update, o próximo start faz o
+   rollback e o agente volta para v0.1.1 (painel mostra `agent_version` v0.1.1). Gere depois uma v0.1.3 boa para
+   continuar, já que v0.1.2 segue no manifest até ser substituída.
+   - Windows: confirmar numa máquina Windows real que a Tarefa Agendada reinicia o agente quando ele sai com
+     código 1 (rollback) ou 75 (reinício após update); o Agendador de Tarefas pode reiniciar só em falhas de
+     inicialização.
    - Resultado:
 9. **Revogação.** Revogar a conexão no painel → o celular perde o dispositivo vinculado e a pasta
    `connections/<id>` some. Sendo a última conexão, o agente se desinstala (serviço e pasta de instalação).

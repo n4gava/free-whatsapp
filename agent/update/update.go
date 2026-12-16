@@ -227,7 +227,8 @@ func replaceFile(src, dst string) error {
 }
 
 // HealthCheck runs at startup. Without a pending update marker it is a no-op.
-// If connected() turns true within timeout the update is committed; otherwise
+// If connected() turns true within timeout of the marker's Started time the
+// update is committed (a window already past rolls back at once); otherwise
 // the previous binary and any DB whose schema changed are restored and
 // rolledBack is true (the caller exits 1 so the OS restarts the old version).
 //
@@ -236,19 +237,24 @@ func replaceFile(src, dst string) error {
 // can write to wa.db (or its journal) while it is replaced; on Windows open
 // files cannot be replaced at all. The agent must not reopen them afterwards.
 func HealthCheck(ctx context.Context, p paths.Paths, connected func() bool, timeout time.Duration, closeStores func()) (rolledBack bool, err error) {
-	raw, err := os.ReadFile(p.UpdateMarker)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
+	m, ok, err := readMarker(p)
+	if !ok || err != nil {
 		return false, err
 	}
-	var m Marker
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return false, fmt.Errorf("update: corrupt marker: %w", err)
-	}
 
-	deadline := time.NewTimer(timeout)
+	fail := func() (bool, error) {
+		if closeStores != nil {
+			closeStores()
+		}
+		return true, rollback(p, m)
+	}
+	// The window counts from the update, not from this start: a crash-looping
+	// binary must not get a fresh window on every restart.
+	left := time.Until(m.Started.Add(timeout))
+	if left <= 0 {
+		return fail()
+	}
+	deadline := time.NewTimer(left)
 	defer deadline.Stop()
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
@@ -257,10 +263,7 @@ func HealthCheck(ctx context.Context, p paths.Paths, connected func() bool, time
 		case <-ctx.Done():
 			return false, ctx.Err() // marker stays; the next start re-checks
 		case <-deadline.C:
-			if closeStores != nil {
-				closeStores()
-			}
-			return true, rollback(p, m)
+			return fail()
 		case <-tick.C:
 		}
 	}
@@ -269,6 +272,27 @@ func HealthCheck(ctx context.Context, p paths.Paths, connected func() bool, time
 		return false, err
 	}
 	return false, errors.Join(removeIfExists(p.Bin+".old"), os.RemoveAll(backupDir(p, m.From)))
+}
+
+func readMarker(p paths.Paths) (m Marker, ok bool, err error) {
+	raw, err := os.ReadFile(p.UpdateMarker)
+	if errors.Is(err, os.ErrNotExist) {
+		return m, false, nil
+	}
+	if err != nil {
+		return m, false, err
+	}
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return m, false, fmt.Errorf("update: corrupt marker: %w", err)
+	}
+	return m, true, nil
+}
+
+// Overdue reports whether a pending update's health window has already expired,
+// so HealthCheck would roll back at once (callers run it before opening stores).
+func Overdue(p paths.Paths, timeout time.Duration) bool {
+	m, ok, _ := readMarker(p)
+	return ok && !time.Now().Before(m.Started.Add(timeout))
 }
 
 func removeIfExists(path string) error {

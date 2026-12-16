@@ -41,6 +41,8 @@ var tokenRe = regexp.MustCompile(`^[a-z2-7]{32}$`)
 // Non-zero so Windows' restart-on-failure fires too (launchd KeepAlive and systemd Restart=always restart on any exit).
 const exitRestartForUpdate = 75
 
+const healthTimeout = 2 * time.Minute
+
 const usage = "uso: freewhatsapp-agent install <token> | run | uninstall"
 
 func main() {
@@ -221,6 +223,18 @@ func run(p paths.Paths) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// A crash-looping update never reaches the async check below: roll back before opening any store.
+	if update.Overdue(p, healthTimeout) {
+		rolledBack, err := update.HealthCheck(ctx, p, func() bool { return false }, healthTimeout, nil)
+		if err != nil {
+			slog.Error("update health check", "err", err)
+		}
+		if rolledBack {
+			slog.Error("update failed health check: rolled back, restarting")
+			os.Exit(1)
+		}
+	}
+
 	ob, err := outbox.Open(p.Outbox)
 	if err != nil {
 		return err
@@ -275,7 +289,7 @@ func run(p paths.Paths) error {
 		slog.Error("load connections", "err", err) // the others keep running
 	}
 	go func() {
-		rolledBack, err := update.HealthCheck(ctx, p, lnk.Connected, 2*time.Minute, mgr.CloseAll)
+		rolledBack, err := update.HealthCheck(ctx, p, lnk.Connected, healthTimeout, mgr.CloseAll)
 		if err != nil {
 			slog.Error("update health check", "err", err)
 		}

@@ -233,8 +233,9 @@ func Uninstall() error {
 		_ = run("systemctl", "--user", "stop", SystemdUnitName)
 		return err
 	case "windows":
-		_ = run("schtasks", "/End", "/TN", WindowsTaskName)
+		// shortcut: the running exe cannot be deleted on Windows, so it stays in Root until a manual cleanup.
 		_ = run("schtasks", "/Delete", "/F", "/TN", WindowsTaskName) // missing task is fine
+		_ = run("schtasks", "/End", "/TN", WindowsTaskName)
 		return nil
 	}
 	return unsupported()
