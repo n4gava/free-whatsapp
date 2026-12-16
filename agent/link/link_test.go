@@ -180,6 +180,22 @@ func TestResendAfterReconnect(t *testing.T) {
 	}
 }
 
+func TestUnackedEventForcesReconnect(t *testing.T) {
+	e := setup(t, &fakeAuth{}, &fakeBackend{failFirst: true, failed: make(chan struct{})})
+	ev, _ := e.ob.Append("c1", protocol.KindMessageSent, map[string]string{"a": "1"})
+	l := New(e.url, func() protocol.Hello { return protocol.Hello{Credential: goodCred} }, e.ob, e.h)
+	l.baseDelay, l.maxDelay, l.ackTimeout = 10*time.Millisecond, 50*time.Millisecond, 300*time.Millisecond
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- l.Run(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	// No server-side drop: only the link's ack timeout can trigger the resend.
+	eventually(t, "resent event acked", func() bool { return e.pending(t) == 0 })
+	if got := e.be.got(); !slices.Equal(got, []string{ev.ID, ev.ID}) {
+		t.Fatal(got)
+	}
+}
+
 func TestRevokedOnHello(t *testing.T) {
 	e := setup(t, &fakeAuth{}, &fakeBackend{})
 	e.run(t, goodCred, "c1")

@@ -59,6 +59,7 @@ type Link struct {
 	notify chan struct{}
 
 	baseDelay, maxDelay time.Duration // reconnect backoff; tests shrink them
+	ackTimeout          time.Duration // a sent event unacked this long closes the session
 
 	mu  sync.Mutex
 	cur *session
@@ -74,7 +75,7 @@ func New(gatewayURL string, hello func() protocol.Hello, ob *outbox.Outbox, h Ha
 	return &Link{
 		url: u + "/agent/ws", hello: hello, ob: ob, h: h,
 		notify:    make(chan struct{}, 1),
-		baseDelay: time.Second, maxDelay: time.Minute,
+		baseDelay: time.Second, maxDelay: time.Minute, ackTimeout: time.Minute,
 	}
 }
 
@@ -195,8 +196,12 @@ func (l *Link) readLoop(ctx context.Context, s *session) error {
 // flush sends pending outbox events, each at most once per session. Events are taken in
 // batches of batchSize in insertion order; a sent-but-unacked event stays in the oldest
 // batchSize until acked, so pruning sent to the current batch keeps it bounded.
+// The gateway does not ack a rejected event, so an event unacked for ackTimeout closes the
+// session and the reconnect resends it (otherwise rejects would sit, or fill the window, forever).
 func (l *Link) flush(ctx context.Context, s *session) {
-	sent := map[string]bool{}
+	sent := map[string]time.Time{}
+	tick := time.NewTicker(l.ackTimeout / 4)
+	defer tick.Stop()
 	for {
 		for fresh := true; fresh; {
 			evs, err := l.ob.Pending(batchSize)
@@ -205,22 +210,31 @@ func (l *Link) flush(ctx context.Context, s *session) {
 				break
 			}
 			fresh = false
-			next := make(map[string]bool, len(evs))
+			next := make(map[string]time.Time, len(evs))
 			for _, ev := range evs {
-				if !sent[ev.ID] {
+				at, ok := sent[ev.ID]
+				if !ok {
 					if !write(ctx, s, ev) {
 						return
 					}
-					fresh = true
+					at, fresh = time.Now(), true
 				}
-				next[ev.ID] = true
+				next[ev.ID] = at
 			}
 			sent = next
+		}
+		for id, at := range sent {
+			if time.Since(at) > l.ackTimeout {
+				log.Printf("link: event %s unacked for %s; reconnecting", id, l.ackTimeout)
+				s.conn.CloseNow()
+				return
+			}
 		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-l.notify:
+		case <-tick.C:
 		}
 	}
 }
