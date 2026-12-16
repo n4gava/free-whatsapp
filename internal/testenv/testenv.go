@@ -6,9 +6,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"net/url"
 	"os"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -64,19 +64,39 @@ func Postgres(t *testing.T) string {
 	return u.String()
 }
 
-var redisDB atomic.Int32
-
-// Redis returns the server address after flushing a DB number (1..15) unique within this process.
-// shortcut: packages run as parallel processes may pick the same DB, run `go test -p 1` if flaky.
+// Redis claims a free DB (1..15) via a lock key in DB 0, so parallel test processes never share one.
+// The DB is flushed on claim and on cleanup.
 func Redis(t *testing.T) string {
 	t.Helper()
 	addr := env(t, "FW_TEST_REDIS_ADDR")
-	c := redis.NewClient(&redis.Options{Addr: addr, DB: int(redisDB.Add(1)-1)%15 + 1})
-	defer c.Close()
-	if err := c.FlushDB(context.Background()).Err(); err != nil {
-		t.Fatalf("redis unreachable: %v", err)
+	ctx := context.Background()
+	admin := redis.NewClient(&redis.Options{Addr: addr})
+	t.Cleanup(func() { admin.Close() })
+	owner := suffix()
+	for n := 1; n <= 15; n++ {
+		key := fmt.Sprintf("fw:testlock:%d", n)
+		ok, err := admin.SetNX(ctx, key, owner, 10*time.Minute).Result()
+		if err != nil {
+			t.Fatalf("redis unreachable: %v", err)
+		}
+		if !ok {
+			continue
+		}
+		c := redis.NewClient(&redis.Options{Addr: addr, DB: n})
+		if err := c.FlushDB(ctx).Err(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_ = c.FlushDB(ctx).Err()
+			c.Close()
+			if v, _ := admin.Get(ctx, key).Result(); v == owner {
+				admin.Del(ctx, key)
+			}
+		})
+		return addr
 	}
-	return addr
+	t.Fatal("no free redis test DB (1..15)")
+	return ""
 }
 
 // MinIO creates a random bucket and returns connection details.

@@ -10,7 +10,7 @@ services:
     command: redis-server --appendonly yes
     ports: ["56379:6379"]
   minio:
-    # minio/minio was removed from Docker Hub; bitnamilegacy serves API on 9000 and console on 9001
+    # shortcut: legacy image (minio/minio left Docker Hub), replace before anything beyond local
     image: bitnamilegacy/minio
     environment:
       MINIO_ROOT_USER: fwminio
