@@ -68,6 +68,13 @@ func Postgres(t *testing.T) string {
 // The DB is flushed on claim and on cleanup.
 func Redis(t *testing.T) string {
 	t.Helper()
+	addr, _ := RedisDB(t)
+	return addr
+}
+
+// RedisDB is Redis plus the number of the claimed DB (for clients that take addr and DB separately, e.g. asynq).
+func RedisDB(t *testing.T) (string, int) {
+	t.Helper()
 	addr := env(t, "FW_TEST_REDIS_ADDR")
 	ctx := context.Background()
 	admin := redis.NewClient(&redis.Options{Addr: addr})
@@ -93,10 +100,10 @@ func Redis(t *testing.T) string {
 				admin.Del(ctx, key)
 			}
 		})
-		return addr
+		return addr, n
 	}
 	t.Fatal("no free redis test DB (1..15)")
-	return ""
+	return "", 0
 }
 
 // MinIO creates a random bucket and returns connection details.
