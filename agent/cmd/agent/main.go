@@ -43,6 +43,9 @@ const exitRestartForUpdate = 75
 
 const healthTimeout = 2 * time.Minute
 
+// An update is committed only after the new build stays up this long (inside healthTimeout).
+const healthMinUptime = time.Minute
+
 const usage = "uso: freewhatsapp-agent install <token> | run | uninstall"
 
 func main() {
@@ -225,7 +228,7 @@ func run(p paths.Paths) error {
 
 	// A crash-looping update never reaches the async check below: roll back before opening any store.
 	if update.Overdue(p, healthTimeout) {
-		rolledBack, err := update.HealthCheck(ctx, p, func() bool { return false }, healthTimeout, nil)
+		rolledBack, err := update.HealthCheck(ctx, p, func() bool { return false }, healthTimeout, 0, nil)
 		if err != nil {
 			slog.Error("update health check", "err", err)
 		}
@@ -289,7 +292,7 @@ func run(p paths.Paths) error {
 		slog.Error("load connections", "err", err) // the others keep running
 	}
 	go func() {
-		rolledBack, err := update.HealthCheck(ctx, p, lnk.Connected, healthTimeout, mgr.CloseAll)
+		rolledBack, err := update.HealthCheck(ctx, p, lnk.Connected, healthTimeout, healthMinUptime, mgr.CloseAll)
 		if err != nil {
 			slog.Error("update health check", "err", err)
 		}

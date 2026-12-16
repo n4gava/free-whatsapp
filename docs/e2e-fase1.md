@@ -82,9 +82,10 @@ O `run` sempre escreve a URL da página de QR no log (`qr_page=...`), para máqu
    v0.1.1. Depois gerar uma v0.1.2 quebrada: temporariamente, em `run` (`agent/cmd/agent/main.go`), logo depois do
    bloco `update.Overdue`, colocar `go func() { time.Sleep(5 * time.Second); os.Exit(1) }()`, rodar o `build`
    com `-version v0.1.2` e desfazer a alteração. O agente instala a v0.1.2 e entra em crash-loop (o serviço do SO
-   a reinicia a cada poucos segundos); assim que passam 2 min desde o início do update, o próximo start faz o
-   rollback e o agente volta para v0.1.1 (painel mostra `agent_version` v0.1.1). Gere depois uma v0.1.3 boa para
-   continuar, já que v0.1.2 segue no manifest até ser substituída.
+   a reinicia a cada poucos segundos); ela conecta, mas nunca fica 1 min no ar, então o update não é aceito.
+   Assim que passam 2 min desde o início do update, o próximo start faz o rollback e o agente volta para v0.1.1
+   (painel mostra `agent_version` v0.1.1). A v0.1.2 fica gravada em `update-skip` na pasta de instalação e não é
+   reinstalada, mesmo seguindo no manifest; uma v0.1.3 boa gerada depois é instalada normalmente.
    - Windows: confirmar numa máquina Windows real que a Tarefa Agendada reinicia o agente quando ele sai com
      código 1 (rollback) ou 75 (reinício após update); o Agendador de Tarefas pode reiniciar só em falhas de
      inicialização.

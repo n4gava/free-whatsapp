@@ -182,7 +182,7 @@ func TestHealthRollbackRestoresOnlyChangedSchema(t *testing.T) {
 		dbB.Close()
 	}
 
-	rolledBack, err := HealthCheck(context.Background(), p, func() bool { return false }, 50*time.Millisecond, closeStores)
+	rolledBack, err := HealthCheck(context.Background(), p, func() bool { return false }, 50*time.Millisecond, 0, closeStores)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestHealthSuccessCleansUp(t *testing.T) {
 	os.WriteFile(p.Bin, []byte("new"), 0o755)
 	os.WriteFile(p.Bin+".old", []byte("old"), 0o755)
 
-	rolledBack, err := HealthCheck(context.Background(), p, func() bool { return true }, time.Minute, func() { t.Error("closeStores called on success") })
+	rolledBack, err := HealthCheck(context.Background(), p, func() bool { return true }, time.Minute, 0, func() { t.Error("closeStores called on success") })
 	if err != nil || rolledBack {
 		t.Fatalf("rolledBack=%v err=%v", rolledBack, err)
 	}
@@ -226,7 +226,7 @@ func TestHealthSuccessCleansUp(t *testing.T) {
 }
 
 func TestHealthNoMarkerIsNoop(t *testing.T) {
-	rolledBack, err := HealthCheck(context.Background(), testPaths(t), func() bool { return false }, time.Millisecond, nil)
+	rolledBack, err := HealthCheck(context.Background(), testPaths(t), func() bool { return false }, time.Millisecond, 0, nil)
 	if err != nil || rolledBack {
 		t.Fatalf("rolledBack=%v err=%v", rolledBack, err)
 	}
@@ -383,7 +383,7 @@ func TestHealthExpiredWindowRollsBackImmediately(t *testing.T) {
 		t.Fatal("Overdue = false for an expired window")
 	}
 	start := time.Now()
-	rolledBack, err := HealthCheck(context.Background(), p, func() bool { return true }, 2*time.Minute, nil)
+	rolledBack, err := HealthCheck(context.Background(), p, func() bool { return true }, 2*time.Minute, 0, nil)
 	if err != nil || !rolledBack {
 		t.Fatalf("rolledBack=%v err=%v", rolledBack, err)
 	}
@@ -406,5 +406,79 @@ func TestOverdueFreshMarker(t *testing.T) {
 	}
 	if Overdue(p, time.Minute) {
 		t.Fatal("Overdue for a marker inside its window")
+	}
+}
+
+func TestHealthCommitsOnlyAfterMinUptime(t *testing.T) {
+	p := testPaths(t)
+	newConnDB(t, p, "a")
+	if err := Prepare(p, "v1.0.0", "v1.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(p.Bin, []byte("new"), 0o755)
+	os.WriteFile(p.Bin+".old", []byte("old"), 0o755)
+
+	// Connected at once but the process dies at 100ms, before minUptime: no commit.
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	rolledBack, err := HealthCheck(ctx, p, func() bool { return true }, time.Minute, 200*time.Millisecond, nil)
+	if rolledBack || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("rolledBack=%v err=%v", rolledBack, err)
+	}
+	if _, err := os.Stat(p.UpdateMarker); err != nil {
+		t.Fatalf("marker committed before minUptime: %v", err)
+	}
+	assertFile(t, p.Bin+".old", "old")
+
+	// A run that stays up past minUptime commits.
+	rolledBack, err = HealthCheck(context.Background(), p, func() bool { return true }, time.Minute, 200*time.Millisecond, nil)
+	if err != nil || rolledBack {
+		t.Fatalf("rolledBack=%v err=%v", rolledBack, err)
+	}
+	if _, err := os.Stat(p.UpdateMarker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker still present: %v", err)
+	}
+}
+
+func TestRolledBackVersionSkipped(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	p := testPaths(t)
+	newConnDB(t, p, "a")
+	if err := Prepare(p, "v1.0.0", "v9.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(p.Bin, []byte("bad"), 0o755)
+	os.WriteFile(p.Bin+".old", []byte("v1"), 0o755)
+	if rolledBack, err := HealthCheck(context.Background(), p, func() bool { return false }, 10*time.Millisecond, 0, nil); err != nil || !rolledBack {
+		t.Fatalf("rolledBack=%v err=%v", rolledBack, err)
+	}
+
+	version := "v9.0.0"
+	downloads := 0
+	bin := []byte("good")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/bin" {
+			downloads++
+			w.Write(bin)
+			return
+		}
+		a := signedAsset(t, priv, bin)
+		a.URL = "http://" + r.Host + "/bin"
+		json.NewEncoder(w).Encode(Manifest{Version: version, Rollout: 100,
+			Assets: map[string]Asset{runtime.GOOS + "-" + runtime.GOARCH: a}})
+	}))
+	defer srv.Close()
+
+	applied, err := check(context.Background(), srv.URL+"/m", "dev-1", p, pub)
+	if err != nil || applied || downloads != 0 {
+		t.Fatalf("rolled-back version reinstalled: applied=%v downloads=%d err=%v", applied, downloads, err)
+	}
+	version = "v9.0.1"
+	applied, err = check(context.Background(), srv.URL+"/m", "dev-1", p, pub)
+	if err != nil || !applied {
+		t.Fatalf("newer version not applied: applied=%v err=%v", applied, err)
+	}
+	if _, err := os.Stat(p.UpdateSkip); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("skip file kept after a newer install: %v", err)
 	}
 }

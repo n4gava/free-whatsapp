@@ -227,8 +227,10 @@ func replaceFile(src, dst string) error {
 }
 
 // HealthCheck runs at startup. Without a pending update marker it is a no-op.
-// If connected() turns true within timeout of the marker's Started time the
-// update is committed (a window already past rolls back at once); otherwise
+// If, within timeout of the marker's Started time, connected() is true and this
+// process has been up for minUptime, the update is committed (a build that
+// connects and then crashes must not be accepted; a window already past rolls
+// back at once). Otherwise
 // the previous binary and any DB whose schema changed are restored and
 // rolledBack is true (the caller exits 1 so the OS restarts the old version).
 //
@@ -236,7 +238,8 @@ func replaceFile(src, dst string) error {
 // touched and must close every WhatsApp session and its store, so no handle
 // can write to wa.db (or its journal) while it is replaced; on Windows open
 // files cannot be replaced at all. The agent must not reopen them afterwards.
-func HealthCheck(ctx context.Context, p paths.Paths, connected func() bool, timeout time.Duration, closeStores func()) (rolledBack bool, err error) {
+func HealthCheck(ctx context.Context, p paths.Paths, connected func() bool, timeout, minUptime time.Duration, closeStores func()) (rolledBack bool, err error) {
+	start := time.Now()
 	m, ok, err := readMarker(p)
 	if !ok || err != nil {
 		return false, err
@@ -258,7 +261,7 @@ func HealthCheck(ctx context.Context, p paths.Paths, connected func() bool, time
 	defer deadline.Stop()
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
-	for !connected() {
+	for !connected() || time.Since(start) < minUptime {
 		select {
 		case <-ctx.Done():
 			return false, ctx.Err() // marker stays; the next start re-checks
@@ -319,6 +322,8 @@ func rollback(p paths.Paths, m Marker) error {
 			errs = append(errs, fmt.Errorf("update: restore %s: %w", id, err))
 		}
 	}
+	// Loop must not reinstall the version that just failed.
+	errs = append(errs, os.WriteFile(p.UpdateSkip, []byte(m.To), 0o600))
 	// The old binary is back, so the marker must go even if a DB failed:
 	// a second rollback would find no .old.
 	errs = append(errs, removeIfExists(p.UpdateMarker))
@@ -379,6 +384,9 @@ func check(ctx context.Context, manifestURL, deviceID string, p paths.Paths, pub
 	if !Eligible(m, Version, deviceID) {
 		return false, nil
 	}
+	if skip, _ := os.ReadFile(p.UpdateSkip); string(skip) == m.Version {
+		return false, nil // rolled back before; wait for a newer release
+	}
 	a, ok := m.Assets[runtime.GOOS+"-"+runtime.GOARCH]
 	if !ok {
 		return false, fmt.Errorf("no asset for %s-%s in %s", runtime.GOOS, runtime.GOARCH, m.Version)
@@ -397,6 +405,7 @@ func check(ctx context.Context, manifestURL, deviceID string, p paths.Paths, pub
 		_ = os.Remove(p.UpdateMarker)
 		return false, fmt.Errorf("apply %s: %w", m.Version, err)
 	}
+	_ = os.Remove(p.UpdateSkip) // a different version: the skip no longer applies
 	log.Printf("update: installed %s (from %s), restarting", m.Version, Version)
 	return true, nil
 }

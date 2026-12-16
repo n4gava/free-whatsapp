@@ -12,7 +12,7 @@ import (
 )
 
 type Paths struct {
-	Root, Bin, State, Outbox, ConnectionsDir, Inbox, Backup, UpdateMarker string
+	Root, Bin, State, Outbox, ConnectionsDir, Inbox, Backup, UpdateMarker, UpdateSkip string
 }
 
 func ForRoot(root, goos string) Paths {
@@ -29,6 +29,7 @@ func ForRoot(root, goos string) Paths {
 		Inbox:          filepath.Join(root, "inbox"),
 		Backup:         filepath.Join(root, "backup"),
 		UpdateMarker:   filepath.Join(root, "update-pending.json"),
+		UpdateSkip:     filepath.Join(root, "update-skip"),
 	}
 }
 
