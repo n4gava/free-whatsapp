@@ -317,23 +317,24 @@ func restoreDB(backup, db string) error {
 	return replaceFile(tmp, db)
 }
 
-// Loop checks for updates every interval or on trigger and, when one is
-// eligible and verified, installs it and calls restart.
-func Loop(ctx context.Context, manifestURL, deviceID string, p paths.Paths, trigger <-chan struct{}, interval time.Duration, restart func()) {
+// Loop checks for updates once after initialDelay, then every interval or on
+// trigger and, when one is eligible and verified, installs it and calls restart.
+func Loop(ctx context.Context, manifestURL, deviceID string, p paths.Paths, trigger <-chan struct{}, initialDelay, interval time.Duration, restart func()) {
 	pub, err := publicKey()
 	if err != nil {
 		log.Printf("update: disabled: %v", err)
 		return
 	}
-	tick := time.NewTicker(interval)
-	defer tick.Stop()
+	next := time.NewTimer(initialDelay)
+	defer next.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-tick.C:
+		case <-next.C:
 		case <-trigger:
 		}
+		next.Reset(interval) // Go 1.23+ timers: Reset needs no drain
 		applied, err := check(ctx, manifestURL, deviceID, p, pub)
 		if err != nil {
 			log.Printf("update: %v", err)

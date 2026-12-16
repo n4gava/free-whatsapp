@@ -77,8 +77,8 @@ O `run` sempre escreve a URL da página de QR no log (`qr_page=...`), para máqu
    2 min (`launchctl bootout gui/$(id -u)/com.freewhatsapp.agent`, `systemctl --user stop freewhatsapp-agent`
    ou `schtasks /End /TN "FreeWhatsapp Agent"`) → webhook `connection.status` `offline`. Religar depois.
    - Resultado:
-8. **Update.** `go run ./tools/release build -version v0.1.1 ...` (mesmo `-out dist`) → o agente acha a versão no
-   próximo ciclo do loop (a cada 6 h, ou ao receber `update_check`) e reinicia; o painel mostra `agent_version`
+8. **Update.** `go run ./tools/release build -version v0.1.1 ...` (mesmo `-out dist`) → reiniciar o agente (ou esperar
+   ~1 min após o start; depois disso o loop checa a cada 6 h ou ao receber `update_check`) → ele troca de versão; o painel mostra `agent_version`
    v0.1.1. Depois gerar uma v0.1.2 que sai na hora (por exemplo, um build com `os.Exit(1)` no início do `run`) →
    em ~2 min o health check falha e o agente volta para v0.1.1.
    - Resultado:

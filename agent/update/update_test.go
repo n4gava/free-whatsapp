@@ -256,7 +256,7 @@ func TestLoopAppliesSignedUpdate(t *testing.T) {
 	restarted := make(chan struct{})
 	trigger := make(chan struct{}, 1)
 	trigger <- struct{}{}
-	go Loop(ctx, srv.URL+"/manifest.json", "dev-1", p, trigger, time.Hour, func() { close(restarted) })
+	go Loop(ctx, srv.URL+"/manifest.json", "dev-1", p, trigger, time.Hour, time.Hour, func() { close(restarted) })
 	select {
 	case <-restarted:
 	case <-ctx.Done():
@@ -300,7 +300,7 @@ func TestLoopRejectsBadSignature(t *testing.T) {
 	trigger := make(chan struct{}) // unbuffered: a send returns only when Loop is idle
 	done := make(chan struct{})
 	go func() {
-		Loop(ctx, srv.URL+"/m", "dev-1", p, trigger, time.Hour, func() { t.Error("restart called") })
+		Loop(ctx, srv.URL+"/m", "dev-1", p, trigger, time.Hour, time.Hour, func() { t.Error("restart called") })
 		close(done)
 	}()
 	trigger <- struct{}{}
@@ -318,7 +318,7 @@ func TestLoopRefusesWithoutKey(t *testing.T) {
 	setKey(t, "")
 	done := make(chan struct{})
 	go func() {
-		Loop(context.Background(), "http://127.0.0.1:1/m", "dev-1", testPaths(t), nil, time.Millisecond, func() {})
+		Loop(context.Background(), "http://127.0.0.1:1/m", "dev-1", testPaths(t), nil, time.Millisecond, time.Millisecond, func() {})
 		close(done)
 	}()
 	select {
@@ -333,4 +333,32 @@ func setKey(t *testing.T, k string) {
 	old := PublicKeyB64
 	PublicKeyB64 = k
 	t.Cleanup(func() { PublicKeyB64 = old })
+}
+
+func TestLoopChecksAfterInitialDelay(t *testing.T) {
+	pub, _, _ := ed25519.GenerateKey(rand.Reader)
+	setKey(t, base64.StdEncoding.EncodeToString(pub))
+	fetched := make(chan time.Time, 10)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fetched <- time.Now()
+		json.NewEncoder(w).Encode(Manifest{Version: "v0.0.1", Rollout: 100}) // not newer: no apply
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	start := time.Now()
+	go Loop(ctx, srv.URL+"/m", "dev-1", testPaths(t), nil, 100*time.Millisecond, time.Hour, func() { t.Error("restart called") })
+	select {
+	case at := <-fetched:
+		if at.Sub(start) < 100*time.Millisecond {
+			t.Fatalf("first check after %s, before initialDelay", at.Sub(start))
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no check after initialDelay without a trigger")
+	}
+	select {
+	case <-fetched:
+		t.Fatal("second check before interval")
+	case <-time.After(200 * time.Millisecond):
+	}
 }

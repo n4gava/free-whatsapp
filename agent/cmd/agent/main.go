@@ -38,6 +38,9 @@ var gatewayURL = "http://localhost:8080"
 
 var tokenRe = regexp.MustCompile(`^[a-z2-7]{32}$`)
 
+// Non-zero so Windows' restart-on-failure fires too (launchd KeepAlive and systemd Restart=always restart on any exit).
+const exitRestartForUpdate = 75
+
 const usage = "uso: freewhatsapp-agent install <token> | run | uninstall"
 
 func main() {
@@ -282,7 +285,7 @@ func run(p paths.Paths) error {
 		}
 	}()
 	go mgr.WatchInbox(ctx)
-	go update.Loop(ctx, strings.TrimRight(gatewayURL, "/")+"/updates/manifest.json", st.DeviceID, p, trigger, 6*time.Hour, func() { os.Exit(0) })
+	go update.Loop(ctx, strings.TrimRight(gatewayURL, "/")+"/updates/manifest.json", st.DeviceID, p, trigger, time.Minute, 6*time.Hour, func() { os.Exit(exitRestartForUpdate) })
 
 	<-ctx.Done()
 	slog.Info("shutting down")
