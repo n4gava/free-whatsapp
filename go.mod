@@ -9,6 +9,7 @@ require (
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/redis/go-redis/v9 v9.24.1
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	go.mau.fi/whatsmeow v0.0.0-20261209130540-c9d56b97bb4c
 	golang.org/x/crypto v0.59.0
 	google.golang.org/protobuf v1.36.12
