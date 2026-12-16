@@ -28,6 +28,7 @@ import (
 
 const (
 	maxSendMedia      = 100 << 20
+	maxReceiveMedia   = 100 << 20 // received attachments are held in memory whole
 	sendMediaTimeout  = 60 * time.Second
 	mediaEventTimeout = 2 * time.Minute // download + upload_url + PUT for one received message
 )
@@ -56,6 +57,7 @@ type Session struct {
 	mu     sync.Mutex
 	cli    *whatsmeow.Client // replaced when the QR flow is reopened
 	status string
+	closed bool // set by Close: background goroutines must not revive or emit for the session
 }
 
 // whatsmeow keeps device props and version in package globals shared by every session.
@@ -96,13 +98,20 @@ func Open(ctx context.Context, dir, connectionID string, em Emitter, gw Gateway,
 	return s, nil
 }
 
+// newClient installs a client for dev; nil if the session was closed meanwhile.
 func (s *Session) newClient(dev *store.Device) *whatsmeow.Client {
 	cli := whatsmeow.NewClient(dev, waLogger(s.id))
+	// Retry a failed first connect (no network at boot). Paired only: whatsmeow never auto-reconnects
+	// an unpaired client, and the QR flow already reopens on the resulting disconnect.
+	cli.InitialAutoReconnect = dev.ID != nil
 	cli.PrePairCallback = s.prePair(cli)
 	cli.AddEventHandler(func(evt any) { s.handle(cli, evt) })
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil
+	}
 	s.cli = cli
-	s.mu.Unlock()
 	return cli
 }
 
@@ -110,6 +119,12 @@ func (s *Session) client() *whatsmeow.Client {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.cli
+}
+
+func (s *Session) isClosed() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.closed
 }
 
 // Start connects; an unpaired device shows QR codes until it is paired.
@@ -133,6 +148,9 @@ func (s *Session) watchQR(cli *whatsmeow.Client, qrc <-chan whatsmeow.QRChannelI
 	for item := range qrc {
 		switch item.Event {
 		case whatsmeow.QRChannelEventCode:
+			if s.isClosed() {
+				continue
+			}
 			s.qr.ShowQR(s.id, item.Code)
 			s.setStatus(protocol.StatusWaitingQR, "", "")
 		case whatsmeow.QRChannelSuccess.Event:
@@ -149,8 +167,8 @@ func (s *Session) watchQR(cli *whatsmeow.Client, qrc <-chan whatsmeow.QRChannelI
 
 // reopen replaces cli with a fresh client (and a fresh device if cli's was deleted) and restarts the QR flow.
 func (s *Session) reopen(cli *whatsmeow.Client) {
-	if s.client() != cli {
-		return // already replaced
+	if s.client() != cli || s.isClosed() {
+		return // already replaced, or revoked/shut down
 	}
 	cli.RemoveEventHandlers()
 	cli.Disconnect()
@@ -158,21 +176,35 @@ func (s *Session) reopen(cli *whatsmeow.Client) {
 	if dev.Deleted || dev.ID != nil {
 		dev = s.container.NewDevice()
 	}
-	if err := s.connect(s.newClient(dev)); err != nil {
+	next := s.newClient(dev)
+	if next == nil {
+		return
+	}
+	if err := s.connect(next); err != nil {
 		log.Printf("wa %s: reopen QR flow: %v", s.id, err)
+	}
+	if s.isClosed() { // Close ran during connect and may have disconnected next before it connected
+		next.Disconnect()
+	}
+}
+
+// emit drops events of a closed session: the manager may already have wiped its outbox.
+func (s *Session) emit(kind string, data any) {
+	if !s.isClosed() {
+		s.em.Emit(s.id, kind, data)
 	}
 }
 
 func (s *Session) setStatus(status, jid, reason string) {
 	s.mu.Lock()
-	same := s.status == status
+	same := s.status == status || s.closed
 	s.status = status
 	s.mu.Unlock()
 	if same {
 		return
 	}
 	s.qr.SetStatus(s.id, status)
-	s.em.Emit(s.id, protocol.KindConnectionStatus, protocol.ConnectionStatusData{Status: status, JID: jid, Reason: reason})
+	s.emit(protocol.KindConnectionStatus, protocol.ConnectionStatusData{Status: status, JID: jid, Reason: reason})
 }
 
 // Status is the last connection status emitted.
@@ -206,7 +238,7 @@ func (s *Session) handle(cli *whatsmeow.Client, evt any) {
 			return
 		}
 		if sd, ok := StatusData(v, s.contact(cli, v.MessageSource, "")); ok {
-			s.em.Emit(s.id, protocol.KindMessageStatus, sd)
+			s.emit(protocol.KindMessageStatus, sd)
 		}
 	case *events.HistorySync:
 		now := time.Now()
@@ -291,7 +323,7 @@ func (s *Session) emitMessage(cli *whatsmeow.Client, evt *events.Message, histor
 	if !history {
 		md.Media = s.uploadMedia(cli, evt)
 	}
-	s.em.Emit(s.id, MessageKind(evt, history), md)
+	s.emit(MessageKind(evt, history), md)
 }
 
 func mediaOf(m *waE2E.Message) (dm whatsmeow.DownloadableMessage, mime, fileName string) {
@@ -310,12 +342,25 @@ func mediaOf(m *waE2E.Message) (dm whatsmeow.DownloadableMessage, mime, fileName
 	return nil, "", ""
 }
 
+// mediaTooLarge uses the size the sender declared; whatsmeow downloads the whole file into memory.
+func mediaTooLarge(dm whatsmeow.DownloadableMessage) bool {
+	l, ok := dm.(interface{ GetFileLength() uint64 })
+	return ok && l.GetFileLength() > maxReceiveMedia
+}
+
 // uploadMedia copies a received attachment to the gateway's storage; on failure the message
 // is still emitted, without Media.
 func (s *Session) uploadMedia(cli *whatsmeow.Client, evt *events.Message) *protocol.MediaRef {
 	dm, mime, name := mediaOf(evt.Message)
 	if dm == nil {
 		return nil
+	}
+	if mediaTooLarge(dm) {
+		log.Printf("wa %s: media of message %s over 100 MB: not downloaded", s.id, evt.Info.ID)
+		return nil
+	}
+	if mime == "" {
+		mime = "application/octet-stream"
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, mediaEventTimeout)
 	defer cancel()
@@ -541,6 +586,9 @@ func (s *Session) Logout(ctx context.Context) error {
 }
 
 func (s *Session) Close() {
+	s.mu.Lock()
+	s.closed = true
+	s.mu.Unlock()
 	cli := s.client()
 	cli.RemoveEventHandlers()
 	cli.Disconnect()
