@@ -230,7 +230,12 @@ func replaceFile(src, dst string) error {
 // If connected() turns true within timeout the update is committed; otherwise
 // the previous binary and any DB whose schema changed are restored and
 // rolledBack is true (the caller exits 1 so the OS restarts the old version).
-func HealthCheck(ctx context.Context, p paths.Paths, connected func() bool, timeout time.Duration) (rolledBack bool, err error) {
+//
+// Contract: on failure closeStores (if non-nil) is called before any DB file is
+// touched and must close every WhatsApp session and its store, so no handle
+// can write to wa.db (or its journal) while it is replaced; on Windows open
+// files cannot be replaced at all. The agent must not reopen them afterwards.
+func HealthCheck(ctx context.Context, p paths.Paths, connected func() bool, timeout time.Duration, closeStores func()) (rolledBack bool, err error) {
 	raw, err := os.ReadFile(p.UpdateMarker)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
@@ -252,6 +257,9 @@ func HealthCheck(ctx context.Context, p paths.Paths, connected func() bool, time
 		case <-ctx.Done():
 			return false, ctx.Err() // marker stays; the next start re-checks
 		case <-deadline.C:
+			if closeStores != nil {
+				closeStores()
+			}
 			return true, rollback(p, m)
 		case <-tick.C:
 		}
@@ -302,8 +310,8 @@ func restoreDB(backup, db string) error {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	// A stale WAL would be replayed onto the restored file.
-	if err := errors.Join(removeIfExists(db+"-wal"), removeIfExists(db+"-shm")); err != nil {
+	// A stale WAL or hot journal would be replayed onto the restored file.
+	if err := errors.Join(removeIfExists(db+"-wal"), removeIfExists(db+"-shm"), removeIfExists(db+"-journal")); err != nil {
 		return err
 	}
 	return replaceFile(tmp, db)

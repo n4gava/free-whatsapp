@@ -111,7 +111,8 @@ func testPaths(t *testing.T) paths.Paths {
 
 func testDB(t *testing.T, path string) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(WAL)")
+	// Same DSN as agent/wa/session.go (rollback-journal mode).
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,23 +163,31 @@ func TestHealthRollbackRestoresOnlyChangedSchema(t *testing.T) {
 	os.WriteFile(p.Bin, []byte("new"), 0o755)
 	os.WriteFile(p.Bin+".old", []byte("old"), 0o755)
 
-	// The new version upgrades A's schema; both get new rows. Connections stay
-	// open (WAL not checkpointed) as in a running agent.
+	// The new version upgrades A's schema; both get new rows. Handles stay open
+	// as in a running agent until HealthCheck asks to close the stores.
 	dbA, dbB := testDB(t, a), testDB(t, b)
 	exec(t, dbA, "UPDATE whatsmeow_version SET version = 6")
 	exec(t, dbA, "INSERT INTO x VALUES ('new')")
 	exec(t, dbB, "INSERT INTO x VALUES ('new')")
-	if runtime.GOOS != "windows" { // Windows cannot overwrite open files; the real agent exits first.
-		defer dbA.Close()
-		defer dbB.Close()
-	} else {
+
+	closed := false
+	closeStores := func() {
+		closed = true
+		var n int
+		if err := dbA.QueryRow("SELECT COUNT(*) FROM x").Scan(&n); err != nil || n != 2 {
+			t.Errorf("closeStores called after restore started: rows=%d err=%v", n, err)
+		}
+		assertFile(t, p.Bin, "new")
 		dbA.Close()
 		dbB.Close()
 	}
 
-	rolledBack, err := HealthCheck(context.Background(), p, func() bool { return false }, 50*time.Millisecond)
+	rolledBack, err := HealthCheck(context.Background(), p, func() bool { return false }, 50*time.Millisecond, closeStores)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !closed {
+		t.Fatal("closeStores not called")
 	}
 	if !rolledBack {
 		t.Fatal("expected rollback")
@@ -204,7 +213,7 @@ func TestHealthSuccessCleansUp(t *testing.T) {
 	os.WriteFile(p.Bin, []byte("new"), 0o755)
 	os.WriteFile(p.Bin+".old", []byte("old"), 0o755)
 
-	rolledBack, err := HealthCheck(context.Background(), p, func() bool { return true }, time.Minute)
+	rolledBack, err := HealthCheck(context.Background(), p, func() bool { return true }, time.Minute, func() { t.Error("closeStores called on success") })
 	if err != nil || rolledBack {
 		t.Fatalf("rolledBack=%v err=%v", rolledBack, err)
 	}
@@ -217,7 +226,7 @@ func TestHealthSuccessCleansUp(t *testing.T) {
 }
 
 func TestHealthNoMarkerIsNoop(t *testing.T) {
-	rolledBack, err := HealthCheck(context.Background(), testPaths(t), func() bool { return false }, time.Millisecond)
+	rolledBack, err := HealthCheck(context.Background(), testPaths(t), func() bool { return false }, time.Millisecond, nil)
 	if err != nil || rolledBack {
 		t.Fatalf("rolledBack=%v err=%v", rolledBack, err)
 	}
