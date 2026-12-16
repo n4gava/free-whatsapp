@@ -71,6 +71,15 @@ func TestEnrollLifecycle(t *testing.T) {
 	if _, err := s.GetConnection(ctx, acc.ID, "not-a-uuid"); !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
 	}
+	if _, err := s.ListConnections(ctx, "not-a-uuid"); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+	if _, err := s.DeviceConnections(ctx, "not-a-uuid"); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+	if _, _, err := s.ReissueInstaller(ctx, acc.ID, c2.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatal("reissue on revoked", err)
+	}
 	if _, err := s.GetAccount(ctx, "not-a-uuid"); !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
 	}

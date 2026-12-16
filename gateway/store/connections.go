@@ -48,7 +48,7 @@ func scanConns(rows pgx.Rows, err error) ([]Connection, error) {
 		}
 		out = append(out, c)
 	}
-	return out, rows.Err()
+	return out, mapErr(rows.Err())
 }
 
 func (s *Store) CreateConnection(ctx context.Context, accountID, name string) (Connection, string, error) {
@@ -83,13 +83,13 @@ func (s *Store) ConnectionByToken(ctx context.Context, token string) (Connection
 }
 
 // swap runs an UPDATE ... RETURNING on a connection row after reading its prior state, atomically.
-func (s *Store) swap(ctx context.Context, accountID, connID, set string, args ...any) (Connection, error) {
+func (s *Store) swap(ctx context.Context, accountID, connID, guard, set string, args ...any) (Connection, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return Connection{}, err
 	}
 	defer tx.Rollback(ctx)
-	old, err := scanConn(tx.QueryRow(ctx, `SELECT `+connCols+` FROM connections WHERE id=$1 AND account_id=$2 FOR UPDATE`, connID, accountID))
+	old, err := scanConn(tx.QueryRow(ctx, `SELECT `+connCols+` FROM connections WHERE id=$1 AND account_id=$2`+guard+` FOR UPDATE`, connID, accountID))
 	if err != nil {
 		return Connection{}, err
 	}
@@ -101,14 +101,14 @@ func (s *Store) swap(ctx context.Context, accountID, connID, set string, args ..
 
 func (s *Store) ReissueInstaller(ctx context.Context, accountID, connID string) (Connection, string, error) {
 	tok := secret.NewToken()
-	old, err := s.swap(ctx, accountID, connID,
+	old, err := s.swap(ctx, accountID, connID, ` AND status <> 'revoked'`,
 		`device_id=NULL, status='pending_install', token_hash=$2, token_used_at=NULL, token_expires_at=now() + $3::float8 * interval '1 second'`,
 		secret.Hash(tok), TokenTTL.Seconds())
 	return old, tok, err
 }
 
 func (s *Store) RevokeConnection(ctx context.Context, accountID, connID string) (Connection, error) {
-	return s.swap(ctx, accountID, connID, `device_id=NULL, status='revoked', token_hash=NULL, token_expires_at=NULL`)
+	return s.swap(ctx, accountID, connID, ``, `device_id=NULL, status='revoked', token_hash=NULL, token_expires_at=NULL`)
 }
 
 // bind claims the token and attaches the connection to deviceID in one statement.
