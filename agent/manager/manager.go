@@ -67,6 +67,10 @@ func (m *Manager) SetUpdateTrigger(f func()) {
 	m.mu.Unlock()
 }
 
+func safeID(id string) bool {
+	return id != "" && id == filepath.Base(id) && !strings.HasPrefix(id, ".")
+}
+
 func (m *Manager) session(id string) WA {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -136,7 +140,7 @@ func (m *Manager) Add(ctx context.Context, token string) (string, error) {
 		return "", err
 	}
 	id := res.ConnectionID
-	if id == "" || id != filepath.Base(id) || strings.HasPrefix(id, ".") {
+	if !safeID(id) {
 		return "", fmt.Errorf("invalid connection id %q", id)
 	}
 	if m.session(id) != nil {
@@ -240,13 +244,15 @@ func badRequest(env protocol.Envelope, err error) protocol.Envelope {
 
 // HandleRevoked must return fast (link read loop): sessions leave the map now, cleanup is async.
 func (m *Manager) HandleRevoked(ids []string) {
+	// nil entry: folder on disk whose session never opened; it still gets wiped.
 	gone := map[string]WA{}
 	m.mu.Lock()
 	for _, id := range ids {
-		if s, ok := m.sessions[id]; ok {
-			gone[id] = s
-			delete(m.sessions, id)
+		if !safeID(id) {
+			continue
 		}
+		gone[id] = m.sessions[id]
+		delete(m.sessions, id)
 	}
 	m.mu.Unlock()
 	if len(gone) == 0 {
@@ -254,17 +260,19 @@ func (m *Manager) HandleRevoked(ids []string) {
 	}
 	go func() {
 		for id, s := range gone {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			_ = s.Logout(ctx) // best effort: the phone may already have unlinked us
-			cancel()
-			s.Close() // before the wipe so late events cannot reappear in the outbox
+			if s != nil {
+				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				_ = s.Logout(ctx) // best effort: the phone may already have unlinked us
+				cancel()
+				s.Close() // before the wipe so late events cannot reappear in the outbox
+			}
 			_ = os.RemoveAll(m.p.Connection(id))
 			_ = m.ob.DeleteConnection(id)
 		}
 		m.mu.Lock()
 		empty := len(m.sessions) == 0
 		m.mu.Unlock()
-		if empty {
+		if left, _ := os.ReadDir(m.p.ConnectionsDir); empty && len(left) == 0 {
 			m.onEmpty()
 		}
 	}()

@@ -88,6 +88,9 @@ func newRig(t *testing.T) *rig {
 	r := &rig{p: p, ob: ob, gw: &fakeGW{}, was: map[string]*fakeWA{}, empty: make(chan struct{}, 1)}
 	var mu sync.Mutex
 	open := func(_ context.Context, _, id string) (WA, error) {
+		if id == "bad" {
+			return nil, os.ErrInvalid
+		}
 		mu.Lock()
 		defer mu.Unlock()
 		f := &fakeWA{}
@@ -216,5 +219,24 @@ func TestOnConnectedReemitsStatus(t *testing.T) {
 	_ = ev[0].Decode(&e)
 	if e.Kind != protocol.KindConnectionStatus {
 		t.Fatalf("kind = %s", e.Kind)
+	}
+}
+
+func TestRevokeWipesUnopenedConnection(t *testing.T) {
+	r := newRig(t)
+	_ = os.MkdirAll(r.p.Connection("bad"), 0o755)
+	if err := r.m.LoadAll(context.Background()); err == nil {
+		t.Fatal("expected LoadAll error")
+	}
+	r.m.Emit("bad", protocol.KindConnectionStatus, protocol.ConnectionStatusData{Status: "connected"})
+	r.m.HandleRevoked([]string{"bad", "../x"})
+	eventually(t, "wipe", func() bool {
+		_, err := os.Stat(r.p.Connection("bad"))
+		return os.IsNotExist(err) && len(pending(t, r.ob)) == 0
+	})
+	select {
+	case <-r.empty:
+	case <-time.After(3 * time.Second):
+		t.Fatal("onEmpty not called")
 	}
 }
