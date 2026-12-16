@@ -1,0 +1,18 @@
+name: freewhatsapp
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: fw
+    ports: ["55432:5432"]
+  redis:
+    image: redis:7
+    command: redis-server --appendonly yes
+    ports: ["56379:6379"]
+  minio:
+    # minio/minio was removed from Docker Hub; bitnamilegacy serves API on 9000 and console on 9001
+    image: bitnamilegacy/minio
+    environment:
+      MINIO_ROOT_USER: fwminio
+      MINIO_ROOT_PASSWORD: fwminio123
+    ports: ["59000:9000", "59001:9001"]
