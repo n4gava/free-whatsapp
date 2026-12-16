@@ -240,3 +240,26 @@ func TestRevokeWipesUnopenedConnection(t *testing.T) {
 		t.Fatal("onEmpty not called")
 	}
 }
+
+func TestCloseAllKeepsData(t *testing.T) {
+	r := newRig(t)
+	for _, id := range []string{"c1", "c2"} {
+		_ = os.MkdirAll(r.p.Connection(id), 0o755)
+	}
+	if err := r.m.LoadAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	r.m.CloseAll()
+	r.m.CloseAll() // second call is a no-op
+	for _, id := range []string{"c1", "c2"} {
+		if f := r.wa(id); !f.closed || f.loggedOut {
+			t.Fatalf("%s closed=%v loggedOut=%v", id, f.closed, f.loggedOut)
+		}
+		if _, err := os.Stat(r.p.Connection(id)); err != nil {
+			t.Fatalf("%s folder wiped: %v", id, err)
+		}
+	}
+	if len(r.m.IDs()) != 0 {
+		t.Fatalf("ids = %v", r.m.IDs())
+	}
+}

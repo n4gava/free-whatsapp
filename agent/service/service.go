@@ -221,16 +221,17 @@ func Uninstall() error {
 		return nil
 	}
 	switch runtime.GOOS {
+	// The definition goes before the stop: when the agent uninstalls itself, the stop kills this process.
 	case "darwin":
+		err := rm(filepath.Join(home, "Library", "LaunchAgents", LaunchdLabel+".plist"))
 		_ = run("launchctl", "bootout", "gui/"+strconv.Itoa(os.Getuid())+"/"+LaunchdLabel)
-		return rm(filepath.Join(home, "Library", "LaunchAgents", LaunchdLabel+".plist"))
+		return err
 	case "linux":
-		_ = run("systemctl", "--user", "disable", "--now", SystemdUnitName)
-		if err := rm(filepath.Join(home, ".config", "systemd", "user", SystemdUnitName)); err != nil {
-			return err
-		}
+		_ = run("systemctl", "--user", "disable", SystemdUnitName)
+		err := rm(filepath.Join(home, ".config", "systemd", "user", SystemdUnitName))
 		_ = run("systemctl", "--user", "daemon-reload")
-		return nil
+		_ = run("systemctl", "--user", "stop", SystemdUnitName)
+		return err
 	case "windows":
 		_ = run("schtasks", "/End", "/TN", WindowsTaskName)
 		_ = run("schtasks", "/Delete", "/F", "/TN", WindowsTaskName) // missing task is fine

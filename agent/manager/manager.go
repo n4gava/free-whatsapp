@@ -278,6 +278,17 @@ func (m *Manager) HandleRevoked(ids []string) {
 	}()
 }
 
+// CloseAll closes every session and its store without wiping anything (update rollback).
+func (m *Manager) CloseAll() {
+	m.mu.Lock()
+	all := m.sessions
+	m.sessions = map[string]WA{}
+	m.mu.Unlock()
+	for _, s := range all {
+		s.Close()
+	}
+}
+
 func (m *Manager) HandleUpdateCheck() {
 	m.mu.Lock()
 	f := m.onUpdate
