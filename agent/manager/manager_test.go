@@ -263,3 +263,18 @@ func TestCloseAllKeepsData(t *testing.T) {
 		t.Fatalf("ids = %v", r.m.IDs())
 	}
 }
+
+func TestRevokeLastIgnoresStrayFiles(t *testing.T) {
+	r := newRig(t)
+	_ = os.MkdirAll(r.p.Connection("c1"), 0o755)
+	_ = os.WriteFile(r.p.Connection(".DS_Store"), nil, 0o600)
+	if err := r.m.LoadAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	r.m.HandleRevoked([]string{"c1"})
+	select {
+	case <-r.empty:
+	case <-time.After(3 * time.Second):
+		t.Fatal("onEmpty not called with a stray file left in connections/")
+	}
+}

@@ -273,7 +273,12 @@ func run(p paths.Paths) error {
 	}
 	mgr = manager.New(p, ob, gw, open, func() { lnk.Notify() }, onEmpty)
 	lnk = link.New(st.GatewayURL, func() protocol.Hello {
-		return protocol.Hello{Credential: st.Credential, AgentVersion: update.Version, OS: runtime.GOOS, Arch: runtime.GOARCH, Connections: mgr.IDs()}
+		// From disk, not mgr.IDs(): the first hello precedes LoadAll, and folders whose session failed to open still need revokes.
+		ids, err := p.ConnectionIDs()
+		if err != nil {
+			slog.Error("list connections", "err", err)
+		}
+		return protocol.Hello{Credential: st.Credential, AgentVersion: update.Version, OS: runtime.GOOS, Arch: runtime.GOARCH, Connections: ids}
 	}, ob, mgr)
 	trigger := make(chan struct{}, 1)
 	mgr.SetUpdateTrigger(func() {

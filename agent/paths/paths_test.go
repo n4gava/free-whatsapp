@@ -60,3 +60,21 @@ func TestForRootWindowsExe(t *testing.T) {
 		t.Fatal("unexpected .exe")
 	}
 }
+
+func TestConnectionIDsListsOnlyFolders(t *testing.T) {
+	p := ForRoot(t.TempDir(), runtime.GOOS)
+	if ids, err := p.ConnectionIDs(); err != nil || len(ids) != 0 {
+		t.Fatalf("missing dir: %v %v", ids, err)
+	}
+	for _, d := range []string{"b", "a", ".hidden"} {
+		if err := os.MkdirAll(p.Connection(d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.WriteFile(p.Connection(".DS_Store"), nil, 0o600)
+	os.WriteFile(p.Connection("stray"), nil, 0o600)
+	ids, err := p.ConnectionIDs()
+	if err != nil || strings.Join(ids, ",") != "a,b" {
+		t.Fatalf("ids = %v err=%v", ids, err)
+	}
+}

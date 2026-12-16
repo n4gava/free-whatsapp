@@ -272,7 +272,7 @@ func (m *Manager) HandleRevoked(ids []string) {
 		m.mu.Lock()
 		empty := len(m.sessions) == 0
 		m.mu.Unlock()
-		if left, _ := os.ReadDir(m.p.ConnectionsDir); empty && len(left) == 0 {
+		if left, err := m.p.ConnectionIDs(); empty && err == nil && len(left) == 0 {
 			m.onEmpty()
 		}
 	}()

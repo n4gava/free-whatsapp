@@ -4,6 +4,7 @@ package paths
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -68,6 +69,21 @@ func Default() (Paths, error) {
 }
 
 func (p Paths) Connection(id string) string { return filepath.Join(p.ConnectionsDir, id) }
+
+// ConnectionIDs lists the connection folders on disk (stray files and dot entries ignored), sorted.
+func (p Paths) ConnectionIDs() ([]string, error) {
+	entries, err := os.ReadDir(p.ConnectionsDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	var ids []string
+	for _, e := range entries {
+		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+			ids = append(ids, e.Name())
+		}
+	}
+	return ids, err
+}
 
 type State struct {
 	GatewayURL string `json:"gateway_url"`
