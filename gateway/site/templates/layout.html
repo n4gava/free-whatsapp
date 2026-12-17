@@ -1,0 +1,30 @@
+{{define "layout"}}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{template "title" .}}</title>
+<style>
+:root{--fg:#1a1a1a;--muted:#555;--bg:#fff;--soft:#f3f4f2;--line:#d9dcd6;--accent:#0b7a4b;--warn-bg:#fff6e0;--warn-line:#e0b44c}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e6;--muted:#a8aaa5;--bg:#141514;--soft:#1f211f;--line:#353834;--accent:#4cc38a;--warn-bg:#2b2412;--warn-line:#8a6d22}}
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;color:var(--fg);background:var(--bg);max-width:60rem;margin:0 auto;padding:1rem;line-height:1.6}
+a{color:var(--accent)}
+header.top{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;padding-bottom:.75rem;border-bottom:1px solid var(--line);margin-bottom:1.5rem}
+header.top .brand{font-weight:700;font-size:1.15rem;color:var(--fg);text-decoration:none;margin-right:auto}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em}
+code{background:var(--soft);padding:.1rem .3rem;border-radius:4px;word-break:break-word}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.75rem;overflow-x:auto;line-height:1.45}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}
+th,td{text-align:left;padding:.4rem .6rem;border-bottom:1px solid var(--line);vertical-align:top}
+.warn{background:var(--warn-bg);border-left:4px solid var(--warn-line);padding:.75rem 1rem;border-radius:4px}
+.btn{display:inline-block;padding:.6rem 1rem;border-radius:6px;border:1px solid var(--accent);text-decoration:none;font-weight:600;margin:.25rem .5rem .25rem 0}
+.btn.primary{background:var(--accent);color:var(--bg)}
+</style>
+</head>
+<body>
+<header class="top"><a class="brand" href="/">MeuZap</a><a href="/docs">Documentação</a><a href="/login">Entrar</a></header>
+<main>{{template "content" .}}</main>
+</body>
+</html>{{end}}

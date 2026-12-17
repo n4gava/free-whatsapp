@@ -48,7 +48,6 @@ func New(st *store.Store, svc *conns.Service, sessionSecret []byte, publicURL st
 	mux.HandleFunc("GET /login", p.loginPage)
 	mux.HandleFunc("POST /login", p.login)
 	mux.HandleFunc("POST /logout", p.auth(p.logout))
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/connections", 303) })
 	mux.HandleFunc("GET /connections", p.auth(p.list))
 	mux.HandleFunc("POST /connections", p.auth(p.create))
 	mux.HandleFunc("GET /connections/{id}", p.auth(p.detail))

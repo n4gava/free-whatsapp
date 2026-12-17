@@ -23,6 +23,7 @@ import (
 	"meuzap/gateway/media"
 	"meuzap/gateway/panel"
 	"meuzap/gateway/router"
+	"meuzap/gateway/site"
 	"meuzap/gateway/store"
 	"meuzap/gateway/webhook"
 )
@@ -121,6 +122,7 @@ func serve() error {
 	mux.Handle("/v1/", api.New(st, svc, rt))
 	mux.Handle("/i/", inst)
 	mux.Handle("/updates/", inst)
+	site.Mount(mux)
 	mux.Handle("/", panel.New(st, svc, cfg.SessionSecret, cfg.PublicURL))
 
 	wmux := asynq.NewServeMux()
