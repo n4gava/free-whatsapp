@@ -12,9 +12,18 @@ import (
 //go:embed templates/*.html
 var tplFS embed.FS
 
+// The signature snippets are shown on /docs and executed by docs_test.go.
+//
+//go:embed snippets/verify.py
+var verifyPy string
+
+//go:embed snippets/verify.js
+var verifyJS string
+
 // Mount registers the public pages; mount it before the panel, which takes "/".
 func Mount(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", page("landing", nil))
+	mux.HandleFunc("GET /docs", page("docs", map[string]string{"VerifyPy": verifyPy, "VerifyJS": verifyJS}))
 }
 
 // page renders a template once per request into a buffer, so a template error never sends half a page.
