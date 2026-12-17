@@ -178,7 +178,7 @@ func (p *panel) create(w http.ResponseWriter, r *http.Request, u store.User) {
 		http.Error(w, "internal error", 500)
 		return
 	}
-	p.showList(w, r, u, map[string]any{"Installer": link, "InstallerFor": c.Name})
+	p.redirectWithInstaller(w, r, c.ID, link)
 }
 
 func (p *panel) conn(w http.ResponseWriter, r *http.Request, u store.User) (store.Connection, bool) {
@@ -200,9 +200,16 @@ func (p *panel) showConn(w http.ResponseWriter, r *http.Request, u store.User, c
 }
 
 func (p *panel) detail(w http.ResponseWriter, r *http.Request, u store.User) {
-	if c, ok := p.conn(w, r, u); ok {
-		p.showConn(w, r, u, c, map[string]any{})
+	c, ok := p.conn(w, r, u)
+	if !ok {
+		return
 	}
+	extra := map[string]any{}
+	if f, err := r.Cookie("fw_installer"); err == nil {
+		extra["Installer"] = f.Value
+		p.installerCookie(w, c.ID, "", -1)
+	}
+	p.showConn(w, r, u, c, extra)
 }
 
 func (p *panel) installer(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -219,8 +226,19 @@ func (p *panel) installer(w http.ResponseWriter, r *http.Request, u store.User) 
 		http.Error(w, "internal error", 500)
 		return
 	}
-	c, _ = p.st.GetConnection(r.Context(), u.AccountID, c.ID)
-	p.showConn(w, r, u, c, map[string]any{"Installer": link})
+	p.redirectWithInstaller(w, r, c.ID, link)
+}
+
+// redirectWithInstaller sends the browser to the connection page (so a reload never
+// re-posts and reissues) and hands the one-time link over in a cookie the page clears.
+func (p *panel) redirectWithInstaller(w http.ResponseWriter, r *http.Request, connID, link string) {
+	p.installerCookie(w, connID, link, 60)
+	http.Redirect(w, r, "/connections/"+connID, 303)
+}
+
+func (p *panel) installerCookie(w http.ResponseWriter, connID, link string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{Name: "fw_installer", Value: link, Path: "/connections/" + connID, MaxAge: maxAge,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: p.secure})
 }
 
 func (p *panel) revoke(w http.ResponseWriter, r *http.Request, u store.User) {

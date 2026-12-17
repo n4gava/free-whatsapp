@@ -120,13 +120,45 @@ func TestAdminOnlySuperadmin(t *testing.T) {
 	login(t, h, "n@x.com", "pw1")
 }
 
-func TestCreateShowsInstallerLink(t *testing.T) {
+func TestCreateRedirectsAndShowsInstallerOnce(t *testing.T) {
 	h, st, acc := setup(t)
 	st.CreateUser(ctx, acc.ID, "a@x.com", "pw12345", false)
 	c := login(t, h, "a@x.com", "pw12345")
 	w := do(h, "POST", "/connections", url.Values{"name": {"Loja"}}, c, true)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "/i/") {
-		t.Fatal(w.Code, w.Body)
+	loc := w.Header().Get("Location")
+	if w.Code != 303 || !strings.HasPrefix(loc, "/connections/") {
+		t.Fatal(w.Code, loc)
+	}
+	flash := w.Result().Cookies()[0]
+	r := httptest.NewRequest("GET", loc, nil)
+	r.AddCookie(c)
+	r.AddCookie(flash)
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if !strings.Contains(w.Body.String(), pub+"/i/") || w.Result().Cookies()[0].MaxAge >= 0 {
+		t.Fatal("link not shown once", w.Body)
+	}
+	// Reload: no link, but the page says how to get one.
+	body := do(h, "GET", loc, nil, c, false).Body.String()
+	if strings.Contains(body, "/i/") || !strings.Contains(body, "Gerar link do instalador") {
+		t.Fatal(body)
+	}
+}
+
+func TestReissueRedirectsAndConfirmsWhenInstalled(t *testing.T) {
+	h, st, acc := setup(t)
+	st.CreateUser(ctx, acc.ID, "a@x.com", "pw12345", false)
+	conn, _, _ := st.CreateConnection(ctx, acc.ID, "Loja")
+	c := login(t, h, "a@x.com", "pw12345")
+	w := do(h, "POST", "/connections/"+conn.ID+"/installer", nil, c, true)
+	if w.Code != 303 || w.Header().Get("Location") != "/connections/"+conn.ID {
+		t.Fatal(w.Code, w.Header())
+	}
+	if err := st.SetConnectionStatus(ctx, conn.ID, protocol.StatusConnected); err != nil {
+		t.Fatal(err)
+	}
+	if body := do(h, "GET", "/connections/"+conn.ID, nil, c, false).Body.String(); !strings.Contains(body, "confirm(") {
+		t.Fatal(body)
 	}
 }
 
