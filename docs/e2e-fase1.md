@@ -1,4 +1,4 @@
-# FreeWhatsapp fase 1 — verificação ponta a ponta (manual)
+# MeuZap fase 1 — verificação ponta a ponta (manual)
 
 Critério de aceite da fase 1 (spec §9). Cada item tem um campo **Resultado** para anotar o que foi observado
 (data, versão, OK/FALHOU e detalhes). Nenhum item vem marcado: quem executa preenche.
@@ -21,7 +21,7 @@ import http.server
 class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         b = self.rfile.read(int(self.headers["Content-Length"]))
-        print(self.headers.get("X-FreeWhatsapp-Signature"), b.decode(), flush=True)
+        print(self.headers.get("X-MeuZap-Signature"), b.decode(), flush=True)
         self.send_response(200); self.end_headers()
 http.server.HTTPServer(("127.0.0.1", 9999), H).serve_forever()'
 ```
@@ -32,26 +32,26 @@ FW_DATABASE_URL='postgres://postgres:fw@localhost:55432/postgres?sslmode=disable
   --webhook http://127.0.0.1:9999/hook --superadmin
 ```
 
-Guarde o `api_key` e o `webhook_secret` impressos. O `webhook_secret` confere `X-FreeWhatsapp-Signature`, que é
+Guarde o `api_key` e o `webhook_secret` impressos. O `webhook_secret` confere `X-MeuZap-Signature`, que é
 `sha256=` + HMAC-SHA256 hex do corpo (também dá para gerar um novo em Painel → Conta).
 
 ### Overrides de desenvolvimento do agente
 
 | Variável | Efeito |
 |---|---|
-| `FREEWHATSAPP_ROOT=<dir>` | usa `<dir>` como pasta de instalação no lugar da pasta padrão do usuário |
-| `FREEWHATSAPP_NO_SERVICE=1` | `install` não instala o serviço do SO e `uninstall` não o remove (rode `run` à mão) |
+| `MEUZAP_ROOT=<dir>` | usa `<dir>` como pasta de instalação no lugar da pasta padrão do usuário |
+| `MEUZAP_NO_SERVICE=1` | `install` não instala o serviço do SO e `uninstall` não o remove (rode `run` à mão) |
 
 Exemplo sem tocar no serviço da máquina:
 
 ```sh
 ROOT=$(mktemp -d)
-FREEWHATSAPP_ROOT=$ROOT FREEWHATSAPP_NO_SERVICE=1 ./dist/freewhatsapp-agent-darwin-arm64 install <token>
-FREEWHATSAPP_ROOT=$ROOT FREEWHATSAPP_NO_SERVICE=1 $ROOT/bin/freewhatsapp-agent run   # imprime qr_page=<url>
+MEUZAP_ROOT=$ROOT MEUZAP_NO_SERVICE=1 ./dist/meuzap-agent-darwin-arm64 install <token>
+MEUZAP_ROOT=$ROOT MEUZAP_NO_SERVICE=1 $ROOT/bin/meuzap-agent run   # imprime qr_page=<url>
 ```
 
 Sem as variáveis o `install` instala o serviço do usuário (LaunchAgent / systemd --user / Tarefa Agendada) e o
-log vai para `<pasta de instalação>/agent.log` (no macOS; no Linux, `journalctl --user -u freewhatsapp-agent`).
+log vai para `<pasta de instalação>/agent.log` (no macOS; no Linux, `journalctl --user -u meuzap-agent`).
 O `run` sempre escreve a URL da página de QR no log (`qr_page=...`), para máquinas sem navegador.
 
 ## Checklist
@@ -74,8 +74,8 @@ O `run` sempre escreve a URL da página de QR no log (`qr_page=...`), para máqu
    webhook, sem duplicar.
    - Resultado:
 7. **Reinício e offline.** Matar o processo do agente → o serviço do SO o reinicia. Manter parado por mais de
-   2 min (`launchctl bootout gui/$(id -u)/com.freewhatsapp.agent`, `systemctl --user stop freewhatsapp-agent`
-   ou `schtasks /End /TN "FreeWhatsapp Agent"`) → webhook `connection.status` `offline`. Religar depois.
+   2 min (`launchctl bootout gui/$(id -u)/com.meuzap.agent`, `systemctl --user stop meuzap-agent`
+   ou `schtasks /End /TN "MeuZap Agent"`) → webhook `connection.status` `offline`. Religar depois.
    - Resultado:
 8. **Update.** `go run ./tools/release build -version v0.1.1 ...` (mesmo `-out dist`) → reiniciar o agente (ou esperar
    ~1 min após o start; depois disso o loop checa a cada 6 h ou ao receber `update_check`) → ele troca de versão; o painel mostra `agent_version`
@@ -101,5 +101,5 @@ O `run` sempre escreve a URL da página de QR no log (`qr_page=...`), para máqu
 ## Limpeza
 
 ```sh
-./dist/freewhatsapp-agent-<os>-<arch> uninstall   # remove serviço e pasta de instalação
+./dist/meuzap-agent-<os>-<arch> uninstall   # remove serviço e pasta de instalação
 ```

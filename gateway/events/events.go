@@ -13,11 +13,11 @@ import (
 
 	"github.com/hibiken/asynq"
 
-	"freewhatsapp/gateway/hub"
-	"freewhatsapp/gateway/media"
-	"freewhatsapp/gateway/store"
-	"freewhatsapp/gateway/webhook"
-	"freewhatsapp/protocol"
+	"meuzap/gateway/hub"
+	"meuzap/gateway/media"
+	"meuzap/gateway/store"
+	"meuzap/gateway/webhook"
+	"meuzap/protocol"
 )
 
 const (

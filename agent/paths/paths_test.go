@@ -12,18 +12,18 @@ const tok = "abcdefghijklmnopqrstuvwxyz234567"
 
 func TestTokenFromExecutable(t *testing.T) {
 	for _, p := range []string{
-		`C:\Users\x\Downloads\FreeWhatsapp-Setup-` + tok + `.exe`,
-		`C:\Users\x\Downloads\FreeWhatsapp-Setup-` + tok + ` (1).exe`,
-		"/home/x/FreeWhatsapp-Setup-" + tok,
+		`C:\Users\x\Downloads\MeuZap-Setup-` + tok + `.exe`,
+		`C:\Users\x\Downloads\MeuZap-Setup-` + tok + ` (1).exe`,
+		"/home/x/MeuZap-Setup-" + tok,
 	} {
 		if got, ok := TokenFromExecutable(p); !ok || got != tok {
 			t.Errorf("%q: got %q %v", p, got, ok)
 		}
 	}
 	for _, p := range []string{
-		"freewhatsapp-agent",
-		"FreeWhatsapp-Setup-" + strings.ToUpper(tok) + ".exe",
-		"FreeWhatsapp-Setup-" + tok + "a.exe",
+		"meuzap-agent",
+		"MeuZap-Setup-" + strings.ToUpper(tok) + ".exe",
+		"MeuZap-Setup-" + tok + "a.exe",
 	} {
 		if _, ok := TokenFromExecutable(p); ok {
 			t.Errorf("%q should not match", p)

@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"freewhatsapp/gateway/secret"
+	"meuzap/gateway/secret"
 )
 
 const TokenTTL = 7 * 24 * time.Hour

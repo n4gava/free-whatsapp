@@ -5,8 +5,8 @@ import (
 	"context"
 	"log"
 
-	"freewhatsapp/gateway/store"
-	"freewhatsapp/protocol"
+	"meuzap/gateway/store"
+	"meuzap/protocol"
 )
 
 type Sender interface {

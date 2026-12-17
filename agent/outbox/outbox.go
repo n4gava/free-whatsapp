@@ -9,7 +9,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"freewhatsapp/protocol"
+	"meuzap/protocol"
 )
 
 type Outbox struct{ db *sql.DB }

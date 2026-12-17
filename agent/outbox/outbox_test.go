@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"freewhatsapp/protocol"
+	"meuzap/protocol"
 )
 
 func seqOf(t *testing.T, e protocol.Envelope) uint64 {

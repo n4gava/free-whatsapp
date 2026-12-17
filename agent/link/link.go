@@ -15,8 +15,8 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
-	"freewhatsapp/agent/outbox"
-	"freewhatsapp/protocol"
+	"meuzap/agent/outbox"
+	"meuzap/protocol"
 )
 
 var ErrNotConnected = errors.New("not connected to gateway")

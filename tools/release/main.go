@@ -20,7 +20,7 @@ import (
 
 	"golang.org/x/mod/semver"
 
-	"freewhatsapp/agent/update"
+	"meuzap/agent/update"
 )
 
 var targets = []string{"linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64", "windows-amd64", "windows-arm64"}
@@ -77,7 +77,7 @@ func keygen(dir string) error {
 }
 
 func assetName(target string) string {
-	name := "freewhatsapp-agent-" + target
+	name := "meuzap-agent-" + target
 	if strings.HasPrefix(target, "windows-") {
 		name += ".exe"
 	}
@@ -116,7 +116,7 @@ func build(version, gateway, keyFile, out string) error {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
-	ldflags := fmt.Sprintf("-s -w -X freewhatsapp/agent/update.Version=%s -X freewhatsapp/agent/update.PublicKeyB64=%s -X main.gatewayURL=%s", version, pub, gateway)
+	ldflags := fmt.Sprintf("-s -w -X meuzap/agent/update.Version=%s -X meuzap/agent/update.PublicKeyB64=%s -X main.gatewayURL=%s", version, pub, gateway)
 	files := map[string][]byte{}
 	for _, t := range targets {
 		goos, goarch, _ := strings.Cut(t, "-")

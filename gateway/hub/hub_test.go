@@ -19,9 +19,9 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
-	"freewhatsapp/gateway/router"
-	"freewhatsapp/gateway/store"
-	"freewhatsapp/protocol"
+	"meuzap/gateway/router"
+	"meuzap/gateway/store"
+	"meuzap/protocol"
 )
 
 const goodCred = "good-cred"

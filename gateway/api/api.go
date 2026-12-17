@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"freewhatsapp/gateway/conns"
-	"freewhatsapp/gateway/router"
-	"freewhatsapp/gateway/store"
-	"freewhatsapp/protocol"
+	"meuzap/gateway/conns"
+	"meuzap/gateway/router"
+	"meuzap/gateway/store"
+	"meuzap/protocol"
 )
 
 // Caller sends a request to a device's agent and waits for the response.

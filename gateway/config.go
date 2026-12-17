@@ -28,7 +28,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		Addr: def("FW_ADDR", ":8080"), PublicURL: def("FW_PUBLIC_URL", "http://localhost:8080"),
 		DatabaseURL: getenv("FW_DATABASE_URL"), RedisAddr: getenv("FW_REDIS_ADDR"),
 		S3Endpoint: getenv("FW_S3_ENDPOINT"), S3AccessKey: getenv("FW_S3_ACCESS_KEY"), S3SecretKey: getenv("FW_S3_SECRET_KEY"),
-		S3Bucket: def("FW_S3_BUCKET", "freewhatsapp"), SessionSecret: []byte(getenv("FW_SESSION_SECRET")),
+		S3Bucket: def("FW_S3_BUCKET", "meuzap"), SessionSecret: []byte(getenv("FW_SESSION_SECRET")),
 		ReleasesDir: def("FW_RELEASES_DIR", "dist"), InstanceID: getenv("FW_INSTANCE_ID"),
 	}
 	for _, r := range [][2]string{

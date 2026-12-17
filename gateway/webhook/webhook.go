@@ -15,11 +15,11 @@ import (
 
 	"github.com/hibiken/asynq"
 
-	"freewhatsapp/gateway/store"
+	"meuzap/gateway/store"
 )
 
 const (
-	SignatureHeader = "X-FreeWhatsapp-Signature"
+	SignatureHeader = "X-MeuZap-Signature"
 	TaskDeliver     = "webhook:deliver"
 	MaxRetry        = 32
 )

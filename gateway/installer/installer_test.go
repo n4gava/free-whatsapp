@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"freewhatsapp/gateway/store"
+	"meuzap/gateway/store"
 )
 
 const tok = "abcdefghijklmnopqrstuvwxyz234567"
@@ -44,10 +44,10 @@ func TestInvalidTokenGone(t *testing.T) {
 
 func TestWindowsFilenameCarriesToken(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "freewhatsapp-agent-windows-amd64.exe"), []byte("MZ"), 0o644)
+	os.WriteFile(filepath.Join(dir, "meuzap-agent-windows-amd64.exe"), []byte("MZ"), 0o644)
 	h := New(lookup{}, dir, "https://x")
 	w := do(t, h, "/i/"+tok+"/download/windows-amd64", "")
-	if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Disposition"), "FreeWhatsapp-Setup-"+tok+".exe") {
+	if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Disposition"), "MeuZap-Setup-"+tok+".exe") {
 		t.Fatalf("%d %q", w.Code, w.Header())
 	}
 	if w := do(t, h, "/i/"+tok+"/download/windows-arm64", ""); w.Code != 404 {
@@ -61,7 +61,7 @@ func TestWindowsFilenameCarriesToken(t *testing.T) {
 func TestInstallScript(t *testing.T) {
 	h := New(lookup{}, t.TempDir(), "https://gw.example")
 	b := do(t, h, "/i/"+tok+"/install.sh", "").Body.String()
-	for _, s := range []string{"#!/bin/sh", "uname -m", "BASE='https://gw.example'", "/updates/files/freewhatsapp-agent-", "install '" + tok + "'"} {
+	for _, s := range []string{"#!/bin/sh", "uname -m", "BASE='https://gw.example'", "/updates/files/meuzap-agent-", "install '" + tok + "'"} {
 		if !strings.Contains(b, s) {
 			t.Fatalf("missing %q in:\n%s", s, b)
 		}

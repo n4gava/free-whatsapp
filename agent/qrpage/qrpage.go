@@ -16,8 +16,8 @@ import (
 
 	qrcode "github.com/skip2/go-qrcode"
 
-	"freewhatsapp/agent/wa"
-	"freewhatsapp/protocol"
+	"meuzap/agent/wa"
+	"meuzap/protocol"
 )
 
 var _ wa.QRSink = (*Page)(nil)
@@ -136,7 +136,7 @@ func (p *Page) index(w http.ResponseWriter, _ *http.Request) {
 }
 
 const pageHTML = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>FreeWhatsapp - Conectar</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>MeuZap - Conectar</title>
 <style>body{font-family:system-ui,sans-serif;max-width:480px;margin:2em auto;text-align:center}img{width:300px;height:300px}</style></head>
 <body><h1>Conectar WhatsApp</h1><p>No celular: WhatsApp &gt; Aparelhos conectados &gt; Conectar um aparelho.</p><div id="c"></div>
 <script>

@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"time"
 
-	"freewhatsapp/protocol"
+	"meuzap/protocol"
 
 	"github.com/redis/go-redis/v9"
 )

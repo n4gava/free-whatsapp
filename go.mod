@@ -1,4 +1,4 @@
-module freewhatsapp
+module meuzap
 
 go 1.26.0
 

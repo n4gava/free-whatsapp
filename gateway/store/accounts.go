@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/crypto/bcrypt"
 
-	"freewhatsapp/gateway/secret"
+	"meuzap/gateway/secret"
 )
 
 type Account struct {

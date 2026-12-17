@@ -29,7 +29,7 @@ import (
 	"golang.org/x/mod/semver"
 	_ "modernc.org/sqlite"
 
-	"freewhatsapp/agent/paths"
+	"meuzap/agent/paths"
 )
 
 // Set at build time via -ldflags -X.

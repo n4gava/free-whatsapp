@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"freewhatsapp/gateway/conns"
-	"freewhatsapp/gateway/store"
+	"meuzap/gateway/conns"
+	"meuzap/gateway/store"
 )
 
 //go:embed templates/*.html

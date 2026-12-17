@@ -17,7 +17,7 @@ type Paths struct {
 }
 
 func ForRoot(root, goos string) Paths {
-	bin := "freewhatsapp-agent"
+	bin := "meuzap-agent"
 	if goos == "windows" {
 		bin += ".exe"
 	}
@@ -47,23 +47,23 @@ func Default() (Paths, error) {
 			}
 			base = filepath.Join(home, "AppData", "Local")
 		}
-		root = filepath.Join(base, "FreeWhatsapp")
+		root = filepath.Join(base, "MeuZap")
 	case "darwin":
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return Paths{}, err
 		}
-		root = filepath.Join(home, "Library", "Application Support", "FreeWhatsapp")
+		root = filepath.Join(home, "Library", "Application Support", "MeuZap")
 	default:
 		if x := os.Getenv("XDG_DATA_HOME"); x != "" {
-			root = filepath.Join(x, "freewhatsapp")
+			root = filepath.Join(x, "meuzap")
 			break
 		}
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return Paths{}, err
 		}
-		root = filepath.Join(home, ".local", "share", "freewhatsapp")
+		root = filepath.Join(home, ".local", "share", "meuzap")
 	}
 	return ForRoot(root, runtime.GOOS), nil
 }
@@ -126,7 +126,7 @@ func SaveState(path string, s State) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-var tokenRe = regexp.MustCompile(`^FreeWhatsapp-Setup-([a-z2-7]{32})(?: \(\d+\))?(?:\.exe)?$`)
+var tokenRe = regexp.MustCompile(`^MeuZap-Setup-([a-z2-7]{32})(?: \(\d+\))?(?:\.exe)?$`)
 
 // TokenFromExecutable handles both separators regardless of host OS.
 func TokenFromExecutable(path string) (string, bool) {

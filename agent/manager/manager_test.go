@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"freewhatsapp/agent/outbox"
-	"freewhatsapp/agent/paths"
-	"freewhatsapp/protocol"
+	"meuzap/agent/outbox"
+	"meuzap/agent/paths"
+	"meuzap/protocol"
 )
 
 type fakeWA struct {

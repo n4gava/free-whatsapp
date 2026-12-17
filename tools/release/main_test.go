@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"freewhatsapp/agent/update"
+	"meuzap/agent/update"
 )
 
 func TestSignedManifestVerifies(t *testing.T) {
@@ -24,10 +24,10 @@ func TestSignedManifestVerifies(t *testing.T) {
 	if err := update.Verify(pub, []byte("bin"), a); err != nil {
 		t.Fatal(err)
 	}
-	if a.URL != "http://gw.test/updates/files/freewhatsapp-agent-linux-amd64" {
+	if a.URL != "http://gw.test/updates/files/meuzap-agent-linux-amd64" {
 		t.Fatalf("url = %s", a.URL)
 	}
-	if w := m.Assets["windows-arm64"]; !strings.HasSuffix(w.URL, "/updates/files/freewhatsapp-agent-windows-arm64.exe") {
+	if w := m.Assets["windows-arm64"]; !strings.HasSuffix(w.URL, "/updates/files/meuzap-agent-windows-arm64.exe") {
 		t.Fatalf("windows url = %s", w.URL)
 	}
 	if update.Verify(pub, []byte("tampered"), a) == nil {

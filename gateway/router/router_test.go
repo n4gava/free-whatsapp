@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"freewhatsapp/internal/testenv"
-	"freewhatsapp/protocol"
+	"meuzap/internal/testenv"
+	"meuzap/protocol"
 
 	"github.com/redis/go-redis/v9"
 )

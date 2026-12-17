@@ -17,10 +17,10 @@ import (
 
 	"github.com/coder/websocket"
 
-	"freewhatsapp/agent/outbox"
-	"freewhatsapp/gateway/hub"
-	"freewhatsapp/gateway/store"
-	"freewhatsapp/protocol"
+	"meuzap/agent/outbox"
+	"meuzap/gateway/hub"
+	"meuzap/gateway/store"
+	"meuzap/protocol"
 )
 
 const goodCred = "good-cred"

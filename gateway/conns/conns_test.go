@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"freewhatsapp/gateway/store"
-	"freewhatsapp/internal/testenv"
-	"freewhatsapp/protocol"
+	"meuzap/gateway/store"
+	"meuzap/internal/testenv"
+	"meuzap/protocol"
 )
 
 var ctx = context.Background()

@@ -10,7 +10,7 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
 
-	"freewhatsapp/protocol"
+	"meuzap/protocol"
 )
 
 func phoneContact(j types.JID) protocol.Contact { return protocol.Contact{Phone: j.User} }

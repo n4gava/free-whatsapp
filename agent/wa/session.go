@@ -23,7 +23,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	_ "modernc.org/sqlite"
 
-	"freewhatsapp/protocol"
+	"meuzap/protocol"
 )
 
 const (
@@ -64,7 +64,7 @@ type Session struct {
 var setupOnce sync.Once
 
 func setup(ctx context.Context) {
-	store.SetOSInfo("FreeWhatsapp", [3]uint32{1, 0, 0})
+	store.SetOSInfo("MeuZap", [3]uint32{1, 0, 0})
 	store.DeviceProps.HistorySyncConfig.FullSyncDaysLimit = proto.Uint32(30)
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()

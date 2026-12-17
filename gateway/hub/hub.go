@@ -15,9 +15,9 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
-	"freewhatsapp/gateway/router"
-	"freewhatsapp/gateway/store"
-	"freewhatsapp/protocol"
+	"meuzap/gateway/router"
+	"meuzap/gateway/store"
+	"meuzap/protocol"
 )
 
 // ErrNotConnected wraps router.ErrOffline so the router maps it to connection_offline.

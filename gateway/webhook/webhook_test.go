@@ -15,8 +15,8 @@ import (
 
 	"github.com/hibiken/asynq"
 
-	"freewhatsapp/gateway/store"
-	"freewhatsapp/internal/testenv"
+	"meuzap/gateway/store"
+	"meuzap/internal/testenv"
 )
 
 var ctx = context.Background()

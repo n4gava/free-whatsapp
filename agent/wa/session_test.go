@@ -12,7 +12,7 @@ import (
 	waLog "go.mau.fi/whatsmeow/util/log"
 	"google.golang.org/protobuf/proto"
 
-	"freewhatsapp/protocol"
+	"meuzap/protocol"
 )
 
 func TestDecidePair(t *testing.T) {

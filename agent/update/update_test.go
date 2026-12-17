@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"freewhatsapp/agent/paths"
+	"meuzap/agent/paths"
 )
 
 func TestMain(m *testing.M) {

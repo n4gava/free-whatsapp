@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"freewhatsapp/internal/testenv"
+	"meuzap/internal/testenv"
 )
 
 func TestEnrollLifecycle(t *testing.T) {

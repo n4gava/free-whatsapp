@@ -9,7 +9,7 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"freewhatsapp/protocol"
+	"meuzap/protocol"
 )
 
 const historyWindow = 30 * 24 * time.Hour

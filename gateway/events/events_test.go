@@ -9,11 +9,11 @@ import (
 
 	"github.com/hibiken/asynq"
 
-	"freewhatsapp/gateway/media"
-	"freewhatsapp/gateway/store"
-	"freewhatsapp/gateway/webhook"
-	"freewhatsapp/internal/testenv"
-	"freewhatsapp/protocol"
+	"meuzap/gateway/media"
+	"meuzap/gateway/store"
+	"meuzap/gateway/webhook"
+	"meuzap/internal/testenv"
+	"meuzap/protocol"
 )
 
 var ctx = context.Background()

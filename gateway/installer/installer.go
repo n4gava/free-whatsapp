@@ -12,7 +12,7 @@ import (
 	"strings"
 	text "text/template"
 
-	"freewhatsapp/gateway/store"
+	"meuzap/gateway/store"
 )
 
 type TokenLookup interface {
@@ -74,8 +74,8 @@ func (h *handler) windows(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Disposition", `attachment; filename="FreeWhatsapp-Setup-`+tok+`.exe"`)
-	h.serve(w, r, "freewhatsapp-agent-"+t+".exe")
+	w.Header().Set("Content-Disposition", `attachment; filename="MeuZap-Setup-`+tok+`.exe"`)
+	h.serve(w, r, "meuzap-agent-"+t+".exe")
 }
 
 func (h *handler) gone(w http.ResponseWriter) {
@@ -99,7 +99,7 @@ case "$(uname -m)" in
 esac
 bin="$(mktemp)"
 trap 'rm -f "$bin"' EXIT
-curl -fsSL "$BASE/updates/files/freewhatsapp-agent-$os-$arch" -o "$bin"
+curl -fsSL "$BASE/updates/files/meuzap-agent-$os-$arch" -o "$bin"
 chmod +x "$bin"
 "$bin" install '{{.Token}}'
 `
@@ -119,9 +119,9 @@ func (h *handler) script(w http.ResponseWriter, r *http.Request) {
 }
 
 var page = template.Must(template.New("p").Parse(`<!doctype html><html lang="pt-BR"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Instalar FreeWhatsapp</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Instalar MeuZap</title>
 <style>body{font:16px system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem}section{border:1px solid #ccc;border-radius:8px;padding:1rem;margin:1rem 0}.me{border-color:#25d366;border-width:2px}code{display:block;background:#f4f4f4;padding:.5rem;overflow-x:auto;user-select:all}</style>
-<h1>Instalar FreeWhatsapp</h1>
+<h1>Instalar MeuZap</h1>
 <section{{if eq .Me "windows"}} class="me"{{end}}><h2>Windows</h2>
 <p><a href="{{.Base}}/download/windows-amd64">Baixar para Windows (64 bits)</a> · <a href="{{.Base}}/download/windows-arm64">ARM64</a></p></section>
 <section{{if eq .Me "mac"}} class="me"{{end}}><h2>macOS</h2><p>Cole no Terminal:</p><code>{{.Cmd}}</code><button type="button" onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent)">Copiar</button></section>

@@ -15,11 +15,11 @@ import (
 	"sync"
 	"time"
 
-	"freewhatsapp/agent/link"
-	"freewhatsapp/agent/outbox"
-	"freewhatsapp/agent/paths"
-	"freewhatsapp/agent/wa"
-	"freewhatsapp/protocol"
+	"meuzap/agent/link"
+	"meuzap/agent/outbox"
+	"meuzap/agent/paths"
+	"meuzap/agent/wa"
+	"meuzap/protocol"
 )
 
 type WA interface {

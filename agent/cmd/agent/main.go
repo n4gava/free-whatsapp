@@ -1,7 +1,7 @@
-// Command agent is the FreeWhatsapp agent: `install <token>`, `run` (the service) and `uninstall`.
-// Run with no arguments as FreeWhatsapp-Setup-<token>[.exe] it acts as `install <token>`.
+// Command agent is the MeuZap agent: `install <token>`, `run` (the service) and `uninstall`.
+// Run with no arguments as MeuZap-Setup-<token>[.exe] it acts as `install <token>`.
 //
-// Dev overrides: FREEWHATSAPP_ROOT replaces the install root; FREEWHATSAPP_NO_SERVICE=1 skips
+// Dev overrides: MEUZAP_ROOT replaces the install root; MEUZAP_NO_SERVICE=1 skips
 // installing/removing the OS service.
 package main
 
@@ -22,15 +22,15 @@ import (
 	"syscall"
 	"time"
 
-	"freewhatsapp/agent/link"
-	"freewhatsapp/agent/manager"
-	"freewhatsapp/agent/outbox"
-	"freewhatsapp/agent/paths"
-	"freewhatsapp/agent/qrpage"
-	"freewhatsapp/agent/service"
-	"freewhatsapp/agent/update"
-	"freewhatsapp/agent/wa"
-	"freewhatsapp/protocol"
+	"meuzap/agent/link"
+	"meuzap/agent/manager"
+	"meuzap/agent/outbox"
+	"meuzap/agent/paths"
+	"meuzap/agent/qrpage"
+	"meuzap/agent/service"
+	"meuzap/agent/update"
+	"meuzap/agent/wa"
+	"meuzap/protocol"
 )
 
 // Set at build time via -ldflags -X.
@@ -46,7 +46,7 @@ const healthTimeout = 2 * time.Minute
 // An update is committed only after the new build stays up this long (inside healthTimeout).
 const healthMinUptime = time.Minute
 
-const usage = "uso: freewhatsapp-agent install <token> | run | uninstall"
+const usage = "uso: meuzap-agent install <token> | run | uninstall"
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
@@ -82,17 +82,17 @@ func fail(err error) {
 }
 
 func agentPaths() (paths.Paths, error) {
-	if root := os.Getenv("FREEWHATSAPP_ROOT"); root != "" {
+	if root := os.Getenv("MEUZAP_ROOT"); root != "" {
 		return paths.ForRoot(root, runtime.GOOS), nil
 	}
 	return paths.Default()
 }
 
-func noService() bool { return os.Getenv("FREEWHATSAPP_NO_SERVICE") == "1" }
+func noService() bool { return os.Getenv("MEUZAP_NO_SERVICE") == "1" }
 
 func installService(p paths.Paths) error {
 	if noService() {
-		slog.Info("FREEWHATSAPP_NO_SERVICE=1: service not installed")
+		slog.Info("MEUZAP_NO_SERVICE=1: service not installed")
 		return nil
 	}
 	return service.Install(service.Spec{Exec: p.Bin, Args: []string{"run"}, LogPath: filepath.Join(p.Root, "agent.log")})
@@ -129,7 +129,7 @@ func install(p paths.Paths, token string) error {
 	if err := installService(p); err != nil {
 		return err
 	}
-	fmt.Println("FreeWhatsapp instalado. A página do QR Code vai abrir no navegador.")
+	fmt.Println("MeuZap instalado. A página do QR Code vai abrir no navegador.")
 	return nil
 }
 

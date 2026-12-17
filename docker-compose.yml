@@ -1,4 +1,4 @@
-name: freewhatsapp
+name: meuzap
 services:
   postgres:
     image: postgres:17

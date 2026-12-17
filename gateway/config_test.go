@@ -27,7 +27,7 @@ func TestLoadConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Addr != ":8080" || c.S3Bucket != "freewhatsapp" || c.InstanceID == "" || c.ReleasesDir != "dist" || c.PublicURL != "http://localhost:8080" {
+	if c.Addr != ":8080" || c.S3Bucket != "meuzap" || c.InstanceID == "" || c.ReleasesDir != "dist" || c.PublicURL != "http://localhost:8080" {
 		t.Fatalf("bad defaults: %+v", c)
 	}
 }

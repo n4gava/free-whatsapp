@@ -18,9 +18,9 @@ import (
 )
 
 const (
-	LaunchdLabel    = "com.freewhatsapp.agent"
-	SystemdUnitName = "freewhatsapp-agent.service"
-	WindowsTaskName = "FreeWhatsapp Agent"
+	LaunchdLabel    = "com.meuzap.agent"
+	SystemdUnitName = "meuzap-agent.service"
+	WindowsTaskName = "MeuZap Agent"
 )
 
 type Spec struct {
@@ -81,7 +81,7 @@ func SystemdUnit(s Spec) []byte {
 		parts = append(parts, quoteIf(a, true))
 	}
 	return []byte(`[Unit]
-Description=FreeWhatsapp Agent
+Description=MeuZap Agent
 
 [Service]
 ExecStart=` + strings.Join(parts, " ") + `

@@ -7,8 +7,8 @@ import (
 	"log"
 	"net/http"
 
-	"freewhatsapp/gateway/store"
-	"freewhatsapp/protocol"
+	"meuzap/gateway/store"
+	"meuzap/protocol"
 )
 
 type Enroller interface {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"freewhatsapp/internal/testenv"
+	"meuzap/internal/testenv"
 )
 
 func TestPutThenGet(t *testing.T) {

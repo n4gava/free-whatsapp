@@ -14,17 +14,17 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/redis/go-redis/v9"
 
-	"freewhatsapp/gateway"
-	"freewhatsapp/gateway/api"
-	"freewhatsapp/gateway/conns"
-	"freewhatsapp/gateway/events"
-	"freewhatsapp/gateway/hub"
-	"freewhatsapp/gateway/installer"
-	"freewhatsapp/gateway/media"
-	"freewhatsapp/gateway/panel"
-	"freewhatsapp/gateway/router"
-	"freewhatsapp/gateway/store"
-	"freewhatsapp/gateway/webhook"
+	"meuzap/gateway"
+	"meuzap/gateway/api"
+	"meuzap/gateway/conns"
+	"meuzap/gateway/events"
+	"meuzap/gateway/hub"
+	"meuzap/gateway/installer"
+	"meuzap/gateway/media"
+	"meuzap/gateway/panel"
+	"meuzap/gateway/router"
+	"meuzap/gateway/store"
+	"meuzap/gateway/webhook"
 )
 
 func main() {

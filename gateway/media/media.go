@@ -11,7 +11,7 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 	"github.com/minio/minio-go/v7/pkg/lifecycle"
 
-	"freewhatsapp/protocol"
+	"meuzap/protocol"
 )
 
 type Signer struct {
