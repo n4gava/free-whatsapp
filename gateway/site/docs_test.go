@@ -102,3 +102,22 @@ print("true" if verify(os.environ["S"], os.environ["B"].encode(), os.environ.get
 		})
 	}
 }
+
+// Afirmações que a revisão final achou erradas ou faltando na doc (cada uma confere com o código citado).
+func TestDocsMatchCode(t *testing.T) {
+	body := html.UnescapeString(docsBody(t))
+	for _, s := range []string{
+		`{"exists":false}`,                 // check-number devolve 200 exists:false, não 422 (agent/wa/session.go CheckNumber)
+		"422 só acontece no envio",         // idem
+		"sem media",                        // histórico não sobe mídia (session.go emitMessage)
+		"Reinicie o computador do cliente", // number_mismatch não mostra QR novo até reiniciar (watchQR)
+		`"lid"`,                            // Contact.phone é omitempty; pode vir só lid
+		"1 dia depois que a mensagem chegou ao gateway", // PresignGet na hora do evento, reenvios por ~24 h
+		"não reenvie",             // 504: o agente continua e a mensagem pode ter saído
+		"Rotacionar chave de API", // o painel só mostra a chave ao gerar uma nova
+	} {
+		if !strings.Contains(body, s) {
+			t.Error("missing in /docs:", s)
+		}
+	}
+}

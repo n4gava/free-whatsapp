@@ -34,7 +34,9 @@ webhook para você, e o que você manda pela API sai pelo WhatsApp do cliente.</
 
 <h2 id="inicio-rapido">Início rápido</h2>
 <ol>
-<li>Pegue a sua <code>api_key</code> e configure a URL do webhook em <a href="/account">Painel → Conta</a>.</li>
+<li>Em <a href="/account">Painel → Conta</a>, configure a URL do webhook e clique em <strong>Rotacionar chave de API</strong>
+(e em <strong>Rotacionar segredo do webhook</strong>): cada valor aparece uma vez só, na hora. Guarde os dois; rotacionar de novo
+invalida o anterior.</li>
 <li>Crie uma conexão:
 <pre><code>curl -X POST https://SEU-GATEWAY/v1/connections \
   -H "Authorization: Bearer $API_KEY" \
@@ -61,7 +63,7 @@ webhook para você, e o que você manda pela API sai pelo WhatsApp do cliente.</
 <tr><td><code>connected</code></td><td>Tudo funcionando.</td><td>—</td></tr>
 <tr><td><code>offline</code></td><td>O agente está sem contato há mais de 2 minutos: computador desligado ou sem internet.</td><td>Nada: volta sozinho quando o computador volta. Os eventos do período chegam depois.</td></tr>
 <tr><td><code>logged_out</code></td><td>O aparelho foi desconectado pelo celular.</td><td>O agente volta a mostrar o QR; pedir ao cliente para ler de novo.</td></tr>
-<tr><td><code>number_mismatch</code></td><td>Leram o QR com um número diferente do que já está travado na conexão. O pareamento é recusado.</td><td>Ler com o número certo, ou criar outra conexão para o número novo.</td></tr>
+<tr><td><code>number_mismatch</code></td><td>Leram o QR com um número diferente do que já está travado na conexão. O pareamento é recusado e o agente para de mostrar QR.</td><td>Reinicie o computador do cliente (o agente volta a mostrar o QR) e leia com o número certo, ou crie outra conexão para o número novo.</td></tr>
 <tr><td><code>revoked</code></td><td>Conexão revogada. É definitivo.</td><td>Criar outra conexão.</td></tr>
 </tbody>
 </table>
@@ -104,9 +106,12 @@ Na mídia, <code>url</code> é um endereço público de onde o agente baixa o ar
 <h3 id="checar">POST /v1/connections/{id}/check-number</h3>
 <p>Diz se o número tem WhatsApp e devolve o JID certo (resolve o 9º dígito).</p>
 <pre><code>{"phone":"5511900000002"}</code></pre>
-<pre><code>200 {"exists":true,"jid":"5511900000002@s.whatsapp.net"}</code></pre>
+<pre><code>200 {"exists":true,"jid":"5511900000002@s.whatsapp.net"}
+200 {"exists":false}</code></pre>
+<p>Número sem WhatsApp não é erro aqui: a resposta é <code>200</code> com <code>"exists":false</code>.</p>
 
 <h3 id="erros">Erros de envio e consulta de número</h3>
+<p>O erro 422 só acontece no envio (número sem WhatsApp); na consulta de número, use o campo <code>exists</code>.</p>
 <table>
 <tbody>
 <tr><td><code>400 bad_request</code></td><td>Corpo inválido ou campo obrigatório faltando.</td></tr>
@@ -114,7 +119,7 @@ Na mídia, <code>url</code> é um endereço público de onde o agente baixa o ar
 <tr><td><code>409 connection_offline</code></td><td>A conexão não está <code>connected</code>.</td></tr>
 <tr><td><code>422 not_on_whatsapp</code></td><td>O número não tem WhatsApp.</td></tr>
 <tr><td><code>502 agent_error</code></td><td>O agente falhou ao executar.</td></tr>
-<tr><td><code>504 agent_timeout</code></td><td>O agente não respondeu em 30 s.</td></tr>
+<tr><td><code>504 agent_timeout</code></td><td>O agente não respondeu em 30 s. Ele continua trabalhando, então a mensagem pode ter saído: não reenvie às cegas, confira antes (por exemplo, pelo <code>message.status</code> ou com o cliente).</td></tr>
 </tbody>
 </table>
 
@@ -131,21 +136,26 @@ A ordem também não é garantida; use o <code>timestamp</code>.</p>
 <h3 id="message-received">message.received</h3>
 <p>Mensagem que chegou.</p>
 <pre><code>{"id":"9f1c…","event":"message.received","connection_id":"b4f9f4cf-…","seq":42,"timestamp":"2026-12-16T21:40:00Z",
- "data":{"message_id":"3EB0…","from":{"phone":"5511900000002","push_name":"Maria"},"to":{"phone":"5511900000001"},
-         "from_me":false,"message":{"conversation":"oi"}}}</code></pre>
+ "data":{"message_id":"3EB0…","from":{"phone":"5511900000002","lid":"229707886899437","push_name":"Maria"},
+         "to":{"phone":"5511900000001","lid":"83288072962123"},"from_me":false,"message":{"conversation":"oi"}}}</code></pre>
+<p>Em <code>from</code> e <code>to</code>, <code>phone</code> é o número com DDI e <code>"lid"</code> é o identificador interno do
+WhatsApp. Os dois são opcionais: em algumas conversas o WhatsApp só informa o <code>lid</code>, e o <code>phone</code> não vem.
+Guarde os dois e use o que vier para achar o contato.</p>
 <p><code>message</code> é a mensagem do WhatsApp em JSON, com nomes em camelCase: texto simples em <code>conversation</code>,
 texto com formatação ou resposta em <code>extendedTextMessage.text</code>, mídia em <code>imageMessage</code>,
 <code>audioMessage</code>, <code>videoMessage</code>, <code>documentMessage</code> etc. Quando é resposta a outra mensagem, vem
 <code>quoted_message_id</code>. Quando tem mídia, vem também:</p>
-<pre><code>"media":{"object_key":"…","url":"https://…","mime_type":"image/jpeg","file_name":"","size":48213}</code></pre>
-<p>O <code>url</code> da mídia expira em 1 dia: baixe e guarde o arquivo.</p>
+<pre><code>"media":{"object_key":"…","url":"https://…","mime_type":"image/jpeg","size":48213}</code></pre>
+<p>O <code>url</code> da mídia expira 1 dia depois que a mensagem chegou ao gateway (não depois da entrega do webhook):
+baixe e guarde o arquivo assim que receber. Se o seu webhook ficou fora do ar por muito tempo, o link pode chegar já vencido.</p>
 
 <h3 id="message-sent">message.sent</h3>
 <p>Mensagem enviada pelo celular (ou por outro aparelho do número). Mesmo <code>data</code>, com <code>"from_me":true</code>.
 Envios feitos pela API <strong>não</strong> geram <code>message.sent</code>: o <code>message_id</code> vem na resposta da API.</p>
 
 <h3 id="message-history">message.history</h3>
-<p>Histórico dos últimos 30 dias, enviado logo depois de parear. Mesmo <code>data</code>. Podem ser milhares de eventos em poucos minutos.</p>
+<p>Histórico dos últimos 30 dias, enviado logo depois de parear. Mesmo <code>data</code>, mas sem media: mensagens de
+foto, áudio etc. chegam só com os dados em <code>message</code>, sem o arquivo. Podem ser milhares de eventos em poucos minutos.</p>
 
 <h3 id="message-status">message.status</h3>
 <pre><code>"data":{"message_ids":["3EB0…"],"status":"delivered","chat":{"phone":"5511900000002"}}</code></pre>
