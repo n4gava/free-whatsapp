@@ -1,0 +1,32 @@
+{{define "layout"}}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeuZap</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:56rem;margin:0 auto;padding:1rem;line-height:1.5}
+nav{display:flex;gap:1rem;align-items:center;margin-bottom:1rem}
+nav form{margin-left:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:.4rem;border-bottom:1px solid #ccc}
+label,input{display:block;margin:.3rem 0}
+input{padding:.4rem;max-width:100%}
+.error{color:#b00020}.notice{color:#116611}
+code{background:#eee;padding:.1rem .3rem;word-break:break-all}
+</style>
+</head>
+<body>
+{{with .User}}<nav>
+<a href="/connections">Conexões</a>
+<a href="/account">Conta</a>
+{{if .Superadmin}}<a href="/admin/accounts">Contas (admin)</a>{{end}}
+<form method="post" action="/logout"><button type="submit">Sair</button></form>
+</nav>{{end}}
+<main>
+{{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+{{with .Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
+{{template "content" .}}
+</main>
+</body>
+</html>{{end}}

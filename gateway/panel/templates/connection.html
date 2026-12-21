@@ -1,0 +1,23 @@
+{{define "content"}}
+<h1>{{.C.Name}}</h1>
+<dl>
+<dt>Status</dt><dd>{{.C.Status}}</dd>
+<dt>Número</dt><dd>{{.C.JID}}</dd>
+<dt>SO</dt><dd>{{.C.OS}}</dd>
+<dt>Versão</dt><dd>{{.C.Version}}</dd>
+<dt>Último contato</dt><dd>{{.C.LastSeen}}</dd>
+</dl>
+{{if .Installer}}<p class="notice" role="status">Link do instalador (mostrado só agora). Abra no computador onde o WhatsApp vai rodar:</p>
+<p><a href="{{.Installer}}" target="_blank" rel="noopener"><code>{{.Installer}}</code></a></p>{{end}}
+{{if eq .C.Status "revoked"}}<p>Conexão revogada.</p>
+{{else}}
+{{if eq .C.Status "pending_install"}}
+{{if not .Installer}}<p>Esta conexão ainda não foi instalada. Gere o link do instalador e abra-o no computador onde o WhatsApp vai rodar. O link vale 7 dias e funciona uma vez só.</p>{{end}}
+<form method="post" action="/connections/{{.C.ID}}/installer"><button type="submit">Gerar link do instalador</button></form>
+{{else}}
+<form method="post" action="/connections/{{.C.ID}}/installer" onsubmit="return confirm('Isto desconecta o WhatsApp desta conexão no computador atual (e desinstala o agente se for a única conexão dele) e gera um link para instalar em outro computador. Continuar?')"><button type="submit">Mover para outro computador</button></form>
+{{end}}
+<form method="post" action="/connections/{{.C.ID}}/revoke" onsubmit="return confirm('Revogar desconecta o WhatsApp e não pode ser desfeito. Continuar?')"><button type="submit">Revogar conexão</button></form>
+{{end}}
+<p><a href="/connections">Voltar</a></p>
+{{end}}

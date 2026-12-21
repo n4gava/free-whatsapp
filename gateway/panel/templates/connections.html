@@ -1,0 +1,13 @@
+{{define "content"}}
+<h1>Conexões</h1>
+<form method="post" action="/connections">
+<label for="name">Nome da nova conexão</label>
+<input id="name" name="name" required>
+<button type="submit">Criar conexão</button>
+</form>
+{{if .Conns}}<table>
+<thead><tr><th>Nome</th><th>Status</th><th>Número</th><th>SO</th><th>Versão</th><th>Último contato</th></tr></thead>
+<tbody>{{range .Conns}}<tr>
+<td><a href="/connections/{{.ID}}">{{.Name}}</a></td><td>{{.Status}}</td><td>{{.JID}}</td><td>{{.OS}}</td><td>{{.Version}}</td><td>{{.LastSeen}}</td>
+</tr>{{end}}</tbody></table>{{else}}<p>Nenhuma conexão ainda.</p>{{end}}
+{{end}}

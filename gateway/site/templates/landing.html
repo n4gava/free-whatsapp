@@ -1,0 +1,15 @@
+{{define "title"}}MeuZap{{end}}
+{{define "content"}}
+<h1>MeuZap</h1>
+<p style="font-size:1.2rem">O WhatsApp do seu cliente dentro do seu CRM, por API e webhooks.</p>
+<p><a class="btn primary" href="/docs">Ler a documentação</a><a class="btn" href="/login">Entrar no painel</a></p>
+
+<h2>Como funciona</h2>
+<ol>
+<li>Você cria a conexão e manda o link de instalação ao cliente.</li>
+<li>O cliente instala o agente no computador dele e lê o QR Code com o celular.</li>
+<li>As mensagens chegam no seu sistema por webhook e saem pela API.</li>
+</ol>
+
+<p class="warn"><strong>Integração não oficial:</strong> o MeuZap usa o protocolo do WhatsApp Web, sem a API oficial da Meta. O número pode ser banido pelo WhatsApp, e o computador do cliente precisa ficar ligado para as mensagens fluírem.</p>
+{{end}}

@@ -1,0 +1,187 @@
+{{define "title"}}Documentação · MeuZap{{end}}
+{{define "content"}}
+<style>
+.docs{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:2rem}
+.docs nav{position:sticky;top:1rem;align-self:start;font-size:.95rem}
+.docs nav ol{padding-left:1.2rem;margin:0}
+.docs h2{border-top:1px solid var(--line);padding-top:1.25rem;margin-top:2rem}
+.docs h3{margin-top:1.5rem}
+@media (max-width:48rem){.docs{grid-template-columns:minmax(0,1fr)}.docs nav{position:static}}
+</style>
+<div class="docs">
+<nav aria-label="Seções">
+<strong>Nesta página</strong>
+<ol>
+<li><a href="#como-funciona">Como funciona</a></li>
+<li><a href="#inicio-rapido">Início rápido</a></li>
+<li><a href="#autenticacao">Autenticação</a></li>
+<li><a href="#status">Conexões e status</a></li>
+<li><a href="#api">Referência da API</a></li>
+<li><a href="#webhooks">Webhooks</a></li>
+<li><a href="#limites">Limites e avisos</a></li>
+</ol>
+</nav>
+<article>
+<h1>Documentação</h1>
+<p>Como integrar o seu CRM ao MeuZap: criar conexões, receber mensagens por webhook e enviar pela API.</p>
+
+<h2 id="como-funciona">Como funciona</h2>
+<pre><code>Seu CRM  ⇄  (API /v1 e webhooks)  ⇄  gateway MeuZap  ⇄  agente no computador do cliente  ⇄  WhatsApp</code></pre>
+<p>Cada <strong>conexão</strong> é um número de WhatsApp. O cliente instala o <strong>agente</strong> no computador dele
+(Windows, macOS ou Linux) e lê um QR Code com o celular. O agente vira um dispositivo vinculado, como o WhatsApp Web,
+roda em segundo plano e se atualiza sozinho. Ele mantém um canal aberto com o gateway: o que chega no WhatsApp vira
+webhook para você, e o que você manda pela API sai pelo WhatsApp do cliente.</p>
+
+<h2 id="inicio-rapido">Início rápido</h2>
+<ol>
+<li>Em <a href="/account">Painel → Conta</a>, configure a URL do webhook e clique em <strong>Rotacionar chave de API</strong>
+(e em <strong>Rotacionar segredo do webhook</strong>): cada valor aparece uma vez só, na hora. Guarde os dois; rotacionar de novo
+invalida o anterior.</li>
+<li>Crie uma conexão:
+<pre><code>curl -X POST https://SEU-GATEWAY/v1/connections \
+  -H "Authorization: Bearer $API_KEY" \
+  -d '{"name":"Loja Centro"}'</code></pre></li>
+<li>Mande o <code>installer_url</code> da resposta para o cliente. Ele abre o link, instala e lê o QR Code.</li>
+<li>Espere o webhook <code>connection.status</code> com <code>"status":"connected"</code>.</li>
+<li>Envie uma mensagem:
+<pre><code>curl -X POST https://SEU-GATEWAY/v1/connections/$ID/messages \
+  -H "Authorization: Bearer $API_KEY" \
+  -d '{"type":"text","to":"5511900000002","text":"Olá!"}'</code></pre></li>
+</ol>
+
+<h2 id="autenticacao">Autenticação</h2>
+<p>Toda chamada à API leva o cabeçalho <code>Authorization: Bearer &lt;api_key&gt;</code>. Sem chave, ou com chave inválida:</p>
+<pre><code>401 {"error":{"code":"unauthorized","message":"missing or invalid API key"}}</code></pre>
+<p>Todos os erros têm o mesmo formato: <code>{"error":{"code":"…","message":"…"}}</code>. Use o <code>code</code> no seu código; a <code>message</code> é só para log.</p>
+
+<h2 id="status">Conexões e status</h2>
+<table>
+<thead><tr><th>Status</th><th>O que significa</th><th>O que fazer</th></tr></thead>
+<tbody>
+<tr><td><code>pending_install</code></td><td>Aguardando o cliente instalar. O link vale 7 dias e funciona uma vez.</td><td>Reenviar o link ou gerar outro.</td></tr>
+<tr><td><code>waiting_qr</code></td><td>Agente instalado, esperando o QR Code ser lido.</td><td>Pedir ao cliente para ler o QR no celular.</td></tr>
+<tr><td><code>connected</code></td><td>Tudo funcionando.</td><td>—</td></tr>
+<tr><td><code>offline</code></td><td>O agente está sem contato há mais de 2 minutos: computador desligado ou sem internet.</td><td>Nada: volta sozinho quando o computador volta. Os eventos do período chegam depois.</td></tr>
+<tr><td><code>logged_out</code></td><td>O aparelho foi desconectado pelo celular.</td><td>O agente volta a mostrar o QR; pedir ao cliente para ler de novo.</td></tr>
+<tr><td><code>number_mismatch</code></td><td>Leram o QR com um número diferente do que já está travado na conexão. O pareamento é recusado e o agente para de mostrar QR.</td><td>Reinicie o computador do cliente (o agente volta a mostrar o QR) e leia com o número certo, ou crie outra conexão para o número novo.</td></tr>
+<tr><td><code>revoked</code></td><td>Conexão revogada. É definitivo.</td><td>Criar outra conexão.</td></tr>
+</tbody>
+</table>
+
+<h2 id="api">Referência da API</h2>
+<p>Base: o endereço do gateway (ex.: <code>https://SEU-GATEWAY</code>). Corpos em JSON.</p>
+
+<h3 id="criar">POST /v1/connections</h3>
+<p>Cria uma conexão e devolve o link de instalação.</p>
+<pre><code>{"name":"Loja Centro"}</code></pre>
+<pre><code>201 {"id":"b4f9f4cf-…","name":"Loja Centro","status":"pending_install","installer_url":"https://SEU-GATEWAY/i/…"}</code></pre>
+<p>Erros: <code>400 bad_request</code> sem <code>name</code>.</p>
+
+<h3 id="listar">GET /v1/connections</h3>
+<h3 id="consultar">GET /v1/connections/{id}</h3>
+<p>Lista as conexões da conta, ou consulta uma.</p>
+<pre><code>200 {"id":"b4f9f4cf-…","name":"Loja Centro","status":"connected","jid":"5511900000001@s.whatsapp.net",
+     "device_os":"windows","agent_version":"v0.1.0","last_seen":"2026-12-16T21:40:00Z"}</code></pre>
+<p>A lista devolve um array desses objetos. <code>last_seen</code> pode ser <code>null</code>. Erros: <code>404 not_found</code>.</p>
+
+<h3 id="instalador">POST /v1/connections/{id}/installer</h3>
+<p>Gera um novo link de instalação.</p>
+<pre><code>200 {"installer_url":"https://SEU-GATEWAY/i/…"}</code></pre>
+<p class="warn"><strong>Atenção:</strong> se a conexão já está instalada, isto desconecta o WhatsApp no computador atual
+(e desinstala o agente, se for a única conexão dele). Use para trocar de computador.</p>
+
+<h3 id="revogar">DELETE /v1/connections/{id}</h3>
+<p>Revoga a conexão: desconecta o WhatsApp e não pode ser desfeito. Resposta <code>204</code> sem corpo.</p>
+
+<h3 id="enviar">POST /v1/connections/{id}/messages</h3>
+<p>Envia uma mensagem. <code>to</code> é o número com DDI, com ou sem o 9º dígito.</p>
+<pre><code>{"type":"text","to":"5511900000002","text":"Olá!"}
+{"type":"image","to":"5511900000002","url":"https://…/foto.jpg","caption":"Seu pedido"}
+{"type":"document","to":"5511900000002","url":"https://…/nota.pdf","file_name":"nota.pdf","mime_type":"application/pdf"}</code></pre>
+<p><code>type</code>: <code>text</code>, <code>image</code>, <code>audio</code>, <code>video</code> ou <code>document</code>.
+Na mídia, <code>url</code> é um endereço público de onde o agente baixa o arquivo (até 100 MB);
+<code>caption</code>, <code>file_name</code> e <code>mime_type</code> são opcionais.</p>
+<pre><code>200 {"message_id":"3EB0…","jid":"5511900000002@s.whatsapp.net","timestamp":"2026-12-16T21:41:00Z"}</code></pre>
+
+<h3 id="checar">POST /v1/connections/{id}/check-number</h3>
+<p>Diz se o número tem WhatsApp e devolve o JID certo (resolve o 9º dígito).</p>
+<pre><code>{"phone":"5511900000002"}</code></pre>
+<pre><code>200 {"exists":true,"jid":"5511900000002@s.whatsapp.net"}
+200 {"exists":false}</code></pre>
+<p>Número sem WhatsApp não é erro aqui: a resposta é <code>200</code> com <code>"exists":false</code>.</p>
+
+<h3 id="erros">Erros de envio e consulta de número</h3>
+<p>O erro 422 só acontece no envio (número sem WhatsApp); na consulta de número, use o campo <code>exists</code>.</p>
+<table>
+<tbody>
+<tr><td><code>400 bad_request</code></td><td>Corpo inválido ou campo obrigatório faltando.</td></tr>
+<tr><td><code>404 not_found</code></td><td>Conexão não existe nesta conta.</td></tr>
+<tr><td><code>409 connection_offline</code></td><td>A conexão não está <code>connected</code>.</td></tr>
+<tr><td><code>422 not_on_whatsapp</code></td><td>O número não tem WhatsApp.</td></tr>
+<tr><td><code>502 agent_error</code></td><td>O agente falhou ao executar.</td></tr>
+<tr><td><code>504 agent_timeout</code></td><td>O agente não respondeu em 30 s. Ele continua trabalhando, então a mensagem pode ter saído: não reenvie às cegas, confira antes (por exemplo, pelo <code>message.status</code> ou com o cliente).</td></tr>
+</tbody>
+</table>
+
+<h2 id="webhooks">Webhooks</h2>
+<p>O gateway faz <code>POST</code> em JSON na URL configurada em Painel → Conta. Responda <code>2xx</code> em até 15 s;
+qualquer outra resposta é reenviada com espera crescente (10 s, 20 s, 40 s… até 1 h entre tentativas) por cerca de 24 h.</p>
+<p>A entrega é <strong>pelo menos uma vez</strong>: o mesmo evento pode chegar mais de uma vez, então deduplique pelo <code>id</code>.
+A ordem também não é garantida; use o <code>timestamp</code>.</p>
+
+<h3 id="envelope">Formato</h3>
+<pre><code>{"id":"9f1c…","event":"message.received","connection_id":"b4f9f4cf-…","seq":42,
+ "timestamp":"2026-12-16T21:40:00Z","data":{…}}</code></pre>
+
+<h3 id="message-received">message.received</h3>
+<p>Mensagem que chegou.</p>
+<pre><code>{"id":"9f1c…","event":"message.received","connection_id":"b4f9f4cf-…","seq":42,"timestamp":"2026-12-16T21:40:00Z",
+ "data":{"message_id":"3EB0…","from":{"phone":"5511900000002","lid":"229707886899437","push_name":"Maria"},
+         "to":{"phone":"5511900000001","lid":"83288072962123"},"from_me":false,"message":{"conversation":"oi"}}}</code></pre>
+<p>Em <code>from</code> e <code>to</code>, <code>phone</code> é o número com DDI e <code>"lid"</code> é o identificador interno do
+WhatsApp. Os dois são opcionais: em algumas conversas o WhatsApp só informa o <code>lid</code>, e o <code>phone</code> não vem.
+Guarde os dois e use o que vier para achar o contato.</p>
+<p><code>message</code> é a mensagem do WhatsApp em JSON, com nomes em camelCase: texto simples em <code>conversation</code>,
+texto com formatação ou resposta em <code>extendedTextMessage.text</code>, mídia em <code>imageMessage</code>,
+<code>audioMessage</code>, <code>videoMessage</code>, <code>documentMessage</code> etc. Quando é resposta a outra mensagem, vem
+<code>quoted_message_id</code>. Quando tem mídia, vem também:</p>
+<pre><code>"media":{"object_key":"…","url":"https://…","mime_type":"image/jpeg","size":48213}</code></pre>
+<p>O <code>url</code> da mídia expira 1 dia depois que a mensagem chegou ao gateway (não depois da entrega do webhook):
+baixe e guarde o arquivo assim que receber. Se o seu webhook ficou fora do ar por muito tempo, o link pode chegar já vencido.</p>
+
+<h3 id="message-sent">message.sent</h3>
+<p>Mensagem enviada pelo celular (ou por outro aparelho do número). Mesmo <code>data</code>, com <code>"from_me":true</code>.
+Envios feitos pela API <strong>não</strong> geram <code>message.sent</code>: o <code>message_id</code> vem na resposta da API.</p>
+
+<h3 id="message-history">message.history</h3>
+<p>Histórico dos últimos 30 dias, enviado logo depois de parear. Mesmo <code>data</code>, mas sem media: mensagens de
+foto, áudio etc. chegam só com os dados em <code>message</code>, sem o arquivo. Podem ser milhares de eventos em poucos minutos.</p>
+
+<h3 id="message-status">message.status</h3>
+<pre><code>"data":{"message_ids":["3EB0…"],"status":"delivered","chat":{"phone":"5511900000002"}}</code></pre>
+<p><code>status</code>: <code>delivered</code> (entregue) ou <code>read</code> (lida).</p>
+
+<h3 id="connection-status">connection.status</h3>
+<pre><code>"data":{"status":"connected","jid":"5511900000001@s.whatsapp.net"}</code></pre>
+<p><code>status</code> é um dos valores de <a href="#status">Conexões e status</a>; <code>reason</code> pode vir com detalhes.</p>
+
+<h3 id="assinatura">Assinatura</h3>
+<p>Todo webhook leva <code>X-MeuZap-Signature: sha256=&lt;hex&gt;</code>, o HMAC-SHA256 do corpo com o seu
+<code>webhook_secret</code> (Painel → Conta). Calcule sobre o <strong>corpo cru</strong>, do jeito que chegou: se você
+interpretar o JSON e serializar de novo, a assinatura não bate. Recuse a requisição se <code>verify</code> devolver falso.</p>
+<p>Python (no Flask, o corpo cru é <code>request.get_data()</code>):</p>
+<pre><code>{{.VerifyPy}}</code></pre>
+<p>Node (no Express, use <code>express.raw({type: "application/json"})</code> na rota para receber o corpo como Buffer):</p>
+<pre><code>{{.VerifyJS}}</code></pre>
+
+<h2 id="limites">Limites e avisos</h2>
+<ul>
+<li>Mídia até 100 MB, no envio e no recebimento.</li>
+<li>Cada conexão fica travada no primeiro número pareado.</li>
+<li>O histórico enviado ao parear cobre os últimos 30 dias.</li>
+<li>O computador do cliente precisa ficar ligado e com internet; quando não está, a conexão fica <code>offline</code> e os eventos chegam depois.</li>
+</ul>
+<p class="warn"><strong>Integração não oficial:</strong> o MeuZap usa o protocolo do WhatsApp Web, sem a API oficial da Meta. O número pode ser banido pelo WhatsApp.</p>
+</article>
+</div>
+{{end}}
